@@ -26,6 +26,18 @@ Write a handler `fn(ctx: *mcp.RequestContext, args: Args) anyerror!mcp.Outcome(m
 
 It returns `.input_required` with an elicitation. The client answers it and sends the request again with the answers. The server keeps its state in a sealed `requestState`. See [Concepts](Concepts).
 
+## Does the validator support regular expressions?
+
+Yes, in the release after 0.1.0. The SDK has its own engine for `pattern` and `patternProperties`, with the ECMA-262 syntax. The match time is linear in the input length. Backreferences and lookaround are not available. See [JSON Schema Support](JSON-Schema-Support).
+
+## Does the TLS code support post-quantum key exchange and RSA keys?
+
+Yes, in the release after 0.1.0. The hybrid group X25519MLKEM768 is the first choice of the default order on both sides. The server and the client accept RSA certificate keys of 2048 to 4096 bits and sign with RSA-PSS. See [TLS and Certificates](TLS-and-Certificates).
+
+## Can a local client connect without HTTP?
+
+Yes. Use stdio when the client starts the server. Use the Unix socket transport when the server runs already and serves many local clients. See [Transport Unix Socket](Transport-Unix-Socket).
+
 ## How do I run something long?
 
 Enable the Tasks extension and return `.start_task` from the tool. The client polls the task or, with `callTool`, waits for it. See [Tasks Extension](Tasks-Extension).
@@ -40,7 +52,7 @@ Bind the SDK server to loopback and let the proxy terminate TLS. Add the public 
 
 ## Where are the API docs?
 
-`zig build docs` writes them to `zig-out/docs`. The CI job `docs` uploads them as an artifact.
+On the documentation site, <https://christianpresley.github.io/zig-sdk/>. `zig build site` writes the same site to `zig-out/site`, and `zig build docs` writes the reference of the module `mcp` to `zig-out/docs`. See [API Reference](API-Reference).
 
 ## How do I report a security problem?
 
