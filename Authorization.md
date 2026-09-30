@@ -71,7 +71,7 @@ With the `auth` option the HTTP server does this:
 
 The token is checked before the server reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
 
-`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, RS256 or PS256 keys, checks `exp`, `nbf` and `iat` with a skew of 60 seconds, and requires the configured issuer and audience. `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. It requires the configured issuer and audience. `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
 
 ## Conformance
 
