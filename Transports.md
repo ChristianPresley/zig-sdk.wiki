@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
 
-A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, HTTPS through its own TLS 1.3 server, and an in-memory link for tests. A gRPC binding is planned.
+A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, HTTPS through its own TLS 1.3 server and client, an in-memory link for tests, and a gRPC binding.
 
 **Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
 
@@ -52,7 +52,7 @@ Set `Options.tls` to a `mcp.tls.Server` and the same HTTP server speaks TLS 1.3.
 
 `mcp.transport.memory.ClientLink` hands frames from a client to a server in the same process. Tests use it. `mcp.transport.memory.Harness` drives a server with raw frames.
 
-## gRPC (planned)
+## gRPC
 
 The gRPC binding is a custom transport under the custom transport rules of the specification<sup>[1](#ref-1)</sup>. It keeps the JSON-RPC format and the request patterns:
 
@@ -61,7 +61,7 @@ The gRPC binding is a custom transport under the custom transport rules of the s
 - Cancellation is `RST_STREAM(CANCEL)`.
 - Metadata mirrors the HTTP headers in lowercase: `mcp-protocol-version`, `mcp-method`, `mcp-name`, `mcp-param-*` and `authorization`.
 
-The proto package is `mcp.zig.transport.v1`. The SDK will provide protobuf, HTTP/2 and HPACK in Zig, with no dependency.
+The binding lives in the module `mcp_grpc`, with its own protobuf, HPACK, HTTP/2 and gRPC layers. See [Transport gRPC](Transport-gRPC) for the normative description, the errors and the limits.
 
 ## References
 

@@ -6,6 +6,7 @@
 - [Server Guide](Server-Guide)
 - [Client Guide](Client-Guide)
 - [Transports](Transports)
+- [Transport gRPC](Transport-gRPC)
 - [TLS and Certificates](TLS-and-Certificates)
 - [Authorization](Authorization)
 - [JSON Schema Support](JSON-Schema-Support)

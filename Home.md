@@ -22,7 +22,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
-| gRPC transport (JSON-RPC tunnel over HTTP/2) | Planned. |
+| gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
 | Tasks extension | Done. See [Tasks Extension](Tasks-Extension). |
 
 ## Where to start
@@ -30,7 +30,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Getting Started](Getting-Started) tells you how to add the SDK to a Zig project and run the first server.
 - [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
-- [Transports](Transports) describes stdio, Streamable HTTP, HTTPS and the planned gRPC binding.
+- [Transports](Transports) describes stdio, Streamable HTTP, HTTPS and the gRPC binding.
 - [Conformance](Conformance) shows the results of the official conformance suite.
 - [Threat Model](Threat-Model) maps the security requirements to modules and tests.
 - [Roadmap](Roadmap) lists the milestones.
