@@ -12,6 +12,7 @@
 - [JSON Schema Support](JSON-Schema-Support)
 - [Tasks Extension](Tasks-Extension)
 - [Conformance](Conformance)
+- [Examples](Examples)
 - [Threat Model](Threat-Model)
 - [Roadmap](Roadmap)
 - [Versioning](Versioning)
