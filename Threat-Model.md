@@ -20,7 +20,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Schema validation | Every tool call, no network `$ref` | A schema cannot make the server fetch a URL. |
 | TLS | TLS 1.3 only, no resumption, no early data | The smallest safe protocol surface. |
 | TLS key exchange | X25519MLKEM768 first | Recorded TLS traffic stays secret also against a future quantum computer. |
-| Unix socket file | Mode `0600` | Only the owner can connect on Linux. |
+| Unix socket file | Mode `0600`, or on Windows an access control list for the owner only | Only the owner can connect on Linux and on Windows. |
 | Icons | `https` on the server origin and `data:` only, no credentials, no SVG | An icon cannot make the client send a request to another host or send its credentials. |
 | Tokens | `Authorization: Bearer` only, never logged | Bearer token usage rules<sup>[4](#ref-4)</sup>. |
 
@@ -43,6 +43,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A header annotation is valid only on a property that a chain of `properties` keywords reaches | `transport/envelope.zig`, `transport/tool_headers.zig` | `x-mcp-header annotations must be reachable through a chain of properties keywords`, `the client removes tools with unreachable x-mcp-header annotations, logs them and mirrors nested values` |
 | A Unix socket path never overflows the `sockaddr_un` of the target | `transport/unix.zig` | `a socket path longer than sockaddr_un gives NameTooLong` |
 | The Unix socket file has the mode `0600` on POSIX | `transport/unix.zig` | `unix socket file has mode 0600 on POSIX` |
+| The Unix socket file allows only the owner on Windows | `transport/unix.zig`, `transport/windows_acl.zig` | `unix socket file allows only the owner on Windows` |
 | The Unix socket server never replaces a file that is not a socket or the socket of a live server | `transport/unix.zig` | `unix socket server refuses a path that is not a socket`, `unix socket server refuses a live socket, replaces a stale one and removes its own` |
 | A closed Unix socket connection cancels only its own requests | `transport/unix.zig`, `transport/stdio.zig` | `unix socket server cancels the requests of a closed connection` |
 

@@ -22,7 +22,7 @@ try transport.serve();
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `path` | none | The path of the socket file. |
-| `mode` | `0o600` | The file mode of the socket file on POSIX systems. |
+| `mode` | `0o600` | The file mode of the socket file on POSIX systems. On Windows a mode without group and other bits gives the socket file an access control list for the owner only. |
 
 The transport takes its limits from the options of the `mcp.Server`. Each connection obeys these rules:
 
@@ -65,7 +65,9 @@ The options of `connect` are `path`, `limits`, `poll_interval` (50 ms), `on_noti
 
 Linux, macOS and the BSD systems have Unix domain sockets. The path must fit into the `sockaddr_un` structure of the target. The limit is 108 bytes on Linux, and 104 bytes on macOS and the BSD systems. `mcp.transport.unix.max_path_len` has the limit of the build target. A longer path makes `bind` and `connect` fail with `error.NameTooLong`.
 
-Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory. `Options.mode` has no effect on Windows, and the access control list of the directory applies.
+Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory.
+
+When `Options.mode` has no group and other bits, the server gives the socket file a protected access control list. The list allows access only to the user of the process. Windows checks this list when a client connects. Another mode keeps the list that the file inherits from the directory.
 
 On a target without Unix domain sockets, such as `wasm32-wasi`, `supported` is false. Then `bind` and `connect` return `error.Unsupported`.
 

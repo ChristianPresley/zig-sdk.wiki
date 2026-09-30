@@ -134,6 +134,6 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 - The HPACK encoder never indexes the `authorization` metadata.
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
 - The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.
-- The Unix socket server sets the mode `0600` on its socket file and never replaces a file that is not a socket.
+- The Unix socket server sets the mode `0600` on its socket file (on Windows, an access control list for the owner only) and never replaces a file that is not a socket.
 - An RSA key verifies each signature before the signature goes out.
 - The client verifies each skill file against the size and the digest of the skill entry.
