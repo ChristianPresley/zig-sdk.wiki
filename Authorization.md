@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client. The HTTP server checks bearer tokens with the resource server helpers.
+MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0.
 
 ## Use the client
 
@@ -27,6 +27,8 @@ const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth = &
 
 - `callback`: the application receives the authorization URL and returns the redirect URL it received. Open the URL in the system browser. The SDK never opens it.
 - `headless_redirect`: the client requests the URL, does not follow the redirect, and reads the code from the `Location` header. Tests only.
+
+The transport option `auth_provider` takes a `mcp.auth.Provider`. It has priority over `auth`. `OAuthClient.provider()` gives the same provider that the `auth` option uses. The providers of the [authorization extensions](#authorization-extensions) use this option.
 
 ## What the client does on a challenge
 
@@ -71,11 +73,149 @@ With the `auth` option the HTTP server does this:
 
 The server checks the token before it reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
 
-`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. It requires the configured issuer and audience. `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, ES384, EdDSA, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. When the options set `issuer` and `audience`, it requires them. `mcp.auth.jwt.parseJwks` reads the keys from a JWK set, see [Validate an ID-JAG](#validate-an-id-jag). `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+
+## Authorization extensions
+
+The SDK provides two official authorization extensions<sup>[13](#ref-13)</sup>. Both replace the interactive flow of `OAuthClient` for the HTTP client transport. Give the provider of the extension to the transport with the `auth_provider` option. The client never opens a browser in these flows.
+
+| Extension | Identifier | Client type |
+| --- | --- | --- |
+| OAuth Client Credentials | `io.modelcontextprotocol/oauth-client-credentials` | `mcp.auth.ClientCredentials` |
+| Enterprise-Managed Authorization | `io.modelcontextprotocol/enterprise-managed-authorization` | `mcp.auth.EnterpriseClient` |
+
+Declare the extension in the client capabilities with `mcp.auth.withExtension(arena, capabilities, id)`. The function keeps the other extensions. Declare it in the server capabilities with the `authorization_extensions` option of `mcp.Server`. Both fields of that option are false by default.
+
+```zig
+var server = try mcp.Server.init(gpa, io, .{
+    .info = .{ .name = "files", .version = "1.0.0" },
+    .authorization_extensions = .{ .client_credentials = true, .enterprise_managed = true },
+});
+```
+
+### Client authentication
+
+`mcp.auth.ClientAuth` tells how a client authenticates at a token endpoint. Both extensions use it.
+
+- `none`: a public client. The client sends `client_id` in the request body. `ClientCredentials` refuses it with `error.ClientAuthenticationRequired`.
+- `client_secret`: a client id and a secret. The client uses `client_secret_basic` when the server lists it or lists no methods, else `client_secret_post`. Set `method` to use one method only. When the server does not list the method, the client stops with `error.AuthMethodUnsupported`.
+- `private_key_jwt`: a signed JWT assertion<sup>[14](#ref-14)</sup>. The `iss` and `sub` claims are the client id. The `aud` claim is the value of `audience`, else the issuer identifier of the authorization server. The assertion has a random `jti`, and the default lifetime (`lifetime_seconds`) is 300 seconds.
+
+Only `client_secret_post` puts `client_id` in the request body. With `client_secret_basic` and `private_key_jwt`, the body has no `client_id`.
+
+`mcp.auth.jwt.SigningKey.fromPem(gpa, text)` loads the first PKCS#8, SEC1 or PKCS#1 private key of a PEM text. `SigningKey.fromDer(bytes)` loads a DER key. The key signs with ES256, ES384, EdDSA (Ed25519) or RS256. `usePss()` changes an RS256 key into a PS256 key. An RSA key has 2048 to 4096 bits. The client stops with `error.SigningAlgorithmUnsupported` when the server lists signing algorithms and the algorithm of the key is not one of them.
+
+## Use client credentials
+
+The OAuth Client Credentials extension<sup>[15](#ref-15)</sup> is for a machine client without a user. The client has credentials that the administrator of the authorization server issued. The extension does not use dynamic client registration.
+
+```zig
+const pem = try std.Io.Dir.cwd().readFileAlloc(io, "client.key", gpa, .limited(1 << 16));
+defer gpa.free(pem);
+var key = try mcp.auth.jwt.SigningKey.fromPem(gpa, pem);
+defer key.deinit();
+var cc: mcp.auth.ClientCredentials = .init(io, gpa, .{
+    .client = .{ .private_key_jwt = .{ .client_id = "reporting-bot", .key = &key, .kid = "2026-09" } },
+});
+defer cc.deinit();
+const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth_provider = cc.provider() });
+defer http.deinit();
+var client: mcp.Client = .init(gpa, io, .{
+    .info = .{ .name = "reporting-bot", .version = "1.0.0" },
+    .capabilities = try mcp.auth.withExtension(arena, .{}, mcp.auth.client_credentials.extension_id),
+});
+defer client.deinit();
+client.connect(http.transport());
+```
+
+For a client secret, set `.client = .{ .client_secret = .{ .client_id = "reporting-bot", .client_secret = secret } }`.
+
+### What the client credentials client does on a challenge
+
+1. It reads the protected resource metadata, as the interactive flow does. The `resource` must cover the server URL, else the client stops with `error.ResourceMismatch`. It uses the first authorization server of the list.
+2. It reads the authorization server metadata. The `issuer` must equal the issuer that the resource metadata names.
+3. It refuses a server that lists grant types without `client_credentials`. The token endpoint must use `https`.
+4. It selects the scope. It joins the `scope` option and the scope of the challenge. Without both, it uses `scopes_supported` of the resource. On a step-up, it also keeps the scopes it holds.
+5. It sends `grant_type=client_credentials`, the `resource` indicator<sup>[8](#ref-8)</sup> and the scope, with the client authentication.
+6. It keeps the token, the granted scope and the expiry from `expires_in`.
+
+The client stops after `max_step_up_attempts` (3) challenges for one request.
+
+Before each request, the client checks the expiry. When the token expires within `refresh_margin_seconds` (60 by default), the client requests a new token first. When that request fails, the client sends the old token until it expires. Without `expires_in`, the client does not know the expiry and gets a new token only on a challenge. The grant has no refresh token. After a failed token request, `last_error` has the `error` code of the server.
+
+## Use enterprise-managed authorization
+
+The Enterprise-Managed Authorization extension<sup>[16](#ref-16)</sup> applies the Identity Assertion JWT Authorization Grant (ID-JAG)<sup>[17](#ref-17)</sup>. The enterprise identity provider (IdP) decides which users can use which MCP servers. The user signs in to the application one time through the IdP. The application gives the identity assertion, usually an ID token, to `EnterpriseClient`.
+
+```zig
+var ema: mcp.auth.EnterpriseClient = .init(io, gpa, .{
+    .idp = .{
+        .issuer = "https://acme.idp.example",
+        .client = .{ .client_secret = .{ .client_id = idp_client_id, .client_secret = idp_secret } },
+    },
+    .assertion = .{ .callback = .{ .userdata = &app, .obtain = App.currentIdToken } },
+    .client = .{ .client_secret = .{ .client_id = mcp_client_id, .client_secret = mcp_secret } },
+});
+defer ema.deinit();
+const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth_provider = ema.provider() });
+```
+
+`assertion` is one of:
+
+- `static`: an assertion that the application got at sign-in.
+- `callback`: a function that returns the current assertion. The application can get a new ID token from the IdP here, for example with a refresh token.
+
+The `type` of the assertion is `id_token`, `saml2` or `refresh_token`. The default is `id_token`.
+
+### What the enterprise client does on a challenge
+
+1. It finds the MCP authorization server in the protected resource metadata and reads its metadata.
+2. It refuses a server that lists grant types without the JWT bearer grant. With `require_grant_profile`, it also refuses a server that does not list `urn:ietf:params:oauth:grant-profile:id-jag` in `authorization_grant_profiles_supported`.
+3. It sends a token exchange<sup>[18](#ref-18)</sup> to the IdP with `requested_token_type=urn:ietf:params:oauth:token-type:id-jag`. The assertion is the `subject_token`, and its type is the `subject_token_type`. The `audience` is the issuer identifier of the MCP authorization server. The `resource` is the resource identifier of the MCP server, when `send_resource` is true (the default).
+4. It makes sure that `issued_token_type` is the ID-JAG type. It keeps the ID-JAG with its expiry from `expires_in`, else from the `exp` claim.
+5. It sends the ID-JAG to the MCP authorization server with `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`<sup>[14](#ref-14)</sup>. It authenticates with `client`.
+6. It keeps the access token and its expiry.
+
+The client identity in `client` must be the client that the IdP names in the `client_id` claim of the ID-JAG. The client does not read that claim.
+
+The client discovers the token endpoint of the IdP from `idp.issuer`, and the discovered `issuer` must equal `idp.issuer`. Set `idp.token_endpoint` to skip the discovery. Without both, the client stops with `error.NoIdpTokenEndpoint`. The client authenticates at the IdP with `idp.client`. The specification requires the same authentication that the client uses for single sign-on at the IdP. The token endpoints must use `https`.
+
+When the access token expires soon, the client sends the held ID-JAG again while it is valid. When the MCP authorization server refuses that ID-JAG, the client does one new token exchange and tries again. When the ID-JAG expired, the client does a new token exchange with the current assertion. Each challenge also starts a new token exchange. The client never sends the user to the authorization endpoint of the MCP authorization server.
+
+## Validate an ID-JAG
+
+An application that runs its own authorization server validates the ID-JAG of a JWT bearer grant with `mcp.auth.IdJagValidator`. The validator applies the processing rules of the ID-JAG draft<sup>[17](#ref-17)</sup> and of RFC 7521<sup>[19](#ref-19)</sup>.
+
+```zig
+const idp_keys = try mcp.auth.jwt.parseJwks(arena, jwks_document);
+const validator: mcp.auth.IdJagValidator = .{
+    .issuer = "https://auth.chat.example/",
+    .trusted_issuers = &.{.{ .issuer = "https://acme.idp.example", .keys = idp_keys }},
+    .resources = &.{"https://mcp.chat.example/"},
+    .replay = .{ .userdata = &jti_store, .seen = JtiStore.seen },
+};
+const grant = validator.validate(arena, form.assertion, authenticated_client_id, now) catch |err| {
+    return respond(400, try mcp.auth.enterprise.errorResponse(arena, err));
+};
+```
+
+The validator does these checks:
+
+- The `typ` header is `oauth-id-jag+jwt`. The comparison ignores the case and an `application/` prefix.
+- The `iss` is a trusted IdP, and a key of that IdP verifies the signature.
+- The claims `iss`, `sub`, `aud`, `client_id`, `jti`, `exp` and `iat` are present. The token is not expired, with a clock skew of 60 seconds. The lifetime is 600 seconds or less by default (`max_lifetime_seconds`).
+- The `aud` is the issuer identifier of the authorization server: one string, or an array with exactly one element.
+- The `client_id` claim is the client that authenticated the request.
+- When the ID-JAG has a `resource` claim and `resources` is not empty, the claim names at least one resource in `resources`. `Grant.resources` keeps only those resources.
+- The optional replay check did not see the `jti` before. This check runs last.
+
+Each failure is an `invalid_grant` error. `errorResponse` gives the body of the token error response. The `Grant` has the issuer, the subject, the client, the `jti`, the times, the resources, the scopes, the `email` claim and all claims. The authorization server applies its own policy to them. The authorization server must restrict the access token to the MCP server that the `resource` claim names.
+
+`mcp.auth.jwt.parseJwks(arena, text)` reads a JWK set<sup>[20](#ref-20)</sup> with the key types `EC` (P-256, P-384), `OKP` (Ed25519) and `RSA`. It skips keys with a `use` other than `sig`, keys with an unknown `alg` and other curves. An RSA key without `alg` gives two keys, one for RS256 and one for PS256.
 
 ## Conformance
 
-The official conformance suite runs 25 scored `auth/*` scenarios for revision 2026-07-28. The client passes all of them. See [Conformance](Conformance).
+The official conformance suite runs 25 scored `auth/*` scenarios for revision 2026-07-28. The client passes all of them. The suite also runs six scenarios for the authorization extensions that it does not score. The client passes `auth/client-credentials-jwt`, `auth/client-credentials-basic` and `auth/enterprise-managed-authorization`. See [Conformance](Conformance).
 
 ## References
 
@@ -91,3 +231,11 @@ The official conformance suite runs 25 scored `auth/*` scenarios for revision 20
 10. <a name="ref-10"></a> [RFC6750](Bibliography#rfc6750): The OAuth 2.0 Authorization Framework: Bearer Token Usage.
 11. <a name="ref-11"></a> [MCP-AUTH-SECURITY-2026-07-28](Bibliography#mcp-auth-security-2026-07-28): Security requirements of authorization, with the token passthrough rule.
 12. <a name="ref-12"></a> [MCP-AUTH-2026-07-28](Bibliography#mcp-auth-2026-07-28): Authorization overview.
+13. <a name="ref-13"></a> [MCP-EXT-AUTH](Bibliography#mcp-ext-auth): The MCP authorization extensions.
+14. <a name="ref-14"></a> [RFC7523](Bibliography#rfc7523): JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants.
+15. <a name="ref-15"></a> [MCP-EXT-AUTH-CLIENT-CREDENTIALS](Bibliography#mcp-ext-auth-client-credentials): OAuth Client Credentials Extension.
+16. <a name="ref-16"></a> [MCP-EXT-AUTH-ENTERPRISE](Bibliography#mcp-ext-auth-enterprise): Enterprise-Managed Authorization.
+17. <a name="ref-17"></a> [OAUTH-ID-JAG-DRAFT](Bibliography#oauth-id-jag-draft): Identity Assertion JWT Authorization Grant.
+18. <a name="ref-18"></a> [RFC8693](Bibliography#rfc8693): OAuth 2.0 Token Exchange.
+19. <a name="ref-19"></a> [RFC7521](Bibliography#rfc7521): Assertion Framework for OAuth 2.0 Client Authentication and Authorization Grants.
+20. <a name="ref-20"></a> [RFC7517](Bibliography#rfc7517): JSON Web Key (JWK).
