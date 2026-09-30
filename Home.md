@@ -14,7 +14,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Server engine: tools, resources, resource templates, prompts, completion, pagination | Done. |
 | Multi round-trip requests with sealed request state | Done. |
 | Subscriptions (`subscriptions/listen`) | Done. |
-| JSON Schema 2020-12 validation of tool arguments and structured output | Done. A subset. `pattern` and `patternProperties` in the release after 0.1.0, see [JSON Schema Support](JSON-Schema-Support). |
+| JSON Schema 2020-12 validation of tool arguments and structured output | Done. Version 0.1.0 has a subset. The release after 0.1.0 has all keywords of 2020-12. The JSON Schema Test Suite checks it. Remote references and custom meta-schemas stay out. See [JSON Schema Support](JSON-Schema-Support). |
 | stdio transport (server and client) | Done. |
 | Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
 | TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |

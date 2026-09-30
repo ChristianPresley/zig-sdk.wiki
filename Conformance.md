@@ -16,6 +16,8 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 | Not scored: authorization extensions | 6 | 3 pass: `auth/client-credentials-jwt`, `auth/client-credentials-basic` and `auth/enterprise-managed-authorization`. 3 fail: DPoP and workload identity are out of scope. |
 | Not scored: JSON Schema 2020-12 preservation | 1 | `json-schema-2020-12-preservation` passes all 9 checks. The client keeps `$schema`, `$defs`, `$anchor`, the composition keywords and the conditional keywords of a tool schema. |
 
+The tests of the SDK also run the draft 2020-12 files of the JSON Schema Test Suite against the validator. See [JSON Schema Support](JSON-Schema-Support#json-schema-test-suite).
+
 The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for every scenario that creates a task. The suite does not score these scenarios. See [Tasks Extension](Tasks-Extension).
 
 The `--requirements 2026-07-28` run of the client includes the six scenarios for the authorization extensions. The fixture client uses `ClientCredentials` for the two client credentials scenarios and `EnterpriseClient` for the enterprise-managed authorization scenario. The scenarios `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer` fail, because the SDK does not provide DPoP or workload identity federation. The baseline stays empty, because the suite does not score these scenarios. See [Authorization](Authorization).
@@ -59,7 +61,7 @@ Each sentence has one status:
 | app | The application that uses the SDK must do it. Examples are user consent, the user interface and the policy of a tool. The reason names the hook or the option that the SDK gives. |
 | gap | No test checks the sentence yet. The reason tells whether the behavior is partial or missing. |
 
-On 2026-09-30, the matrix had 733 sentences: 417 tested, 76 n/a, 196 app and 44 gaps. Of the 393 sentences with the key words "MUST" and "MUST NOT", 26 were gaps. The summary of the matrix file has the current numbers by keyword and the reason of each gap.
+On 2026-09-30, after the gap fixes, the matrix had 733 sentences: 462 tested, 76 n/a, 195 app and 0 gaps. 393 sentences have the key words "MUST" and "MUST NOT". Of these, 285 have a test, and 108 have a reason for the status n/a or app. No "MUST" or "MUST NOT" sentence is a gap. The summary of the matrix file `docs/generated/conformance-matrix.md` has the current numbers by keyword and by page.
 
 ### How the matrix is made
 

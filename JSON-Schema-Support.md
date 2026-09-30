@@ -2,26 +2,38 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-Tool input and output schemas are JSON Schema 2020-12<sup>[1](#ref-1)</sup>. The SDK validates tool arguments and structured output with its own validator in `src/mcp/schema/validator.zig`. The validator evaluates a subset of the vocabulary. It has its own regular expression engine for `pattern` and `patternProperties`.
+Tool input and output schemas are JSON Schema 2020-12<sup>[1](#ref-1)</sup>. The SDK validates tool arguments and structured output with its own validator in `src/mcp/schema/validator.zig`. The validator evaluates all keywords of the 2020-12 vocabularies for the core, the applicators, the unevaluated locations and the validation. It has its own regular expression engine for `pattern` and `patternProperties`. The draft 2020-12 files of the JSON Schema Test Suite check the validator.
 
-**Applies to:** JSON Schema 2020-12, zig-sdk 0.1.0. The regular expression engine: the zig-sdk release after 0.1.0.
+**Applies to:** JSON Schema 2020-12, zig-sdk 0.1.0. The regular expression engine, the unevaluated locations, the dynamic references, `$id` in subschemas and the test suite: the zig-sdk release after 0.1.0.
 
 ## Supported keywords
 
 - Types: `type` with one name or a list. `integer` accepts `1.0`.
 - Values: `enum`, `const`.
-- Objects: `properties`, `patternProperties`, `required`, `additionalProperties`, `propertyNames`, `minProperties`, `maxProperties`, `dependentRequired`, `dependentSchemas`.
-- Arrays: `items`, `prefixItems`, `contains`, `minContains`, `maxContains`, `minItems`, `maxItems`, `uniqueItems`.
+- Objects: `properties`, `patternProperties`, `required`, `additionalProperties`, `unevaluatedProperties`, `propertyNames`, `minProperties`, `maxProperties`, `dependentRequired`, `dependentSchemas`.
+- Arrays: `items`, `prefixItems`, `unevaluatedItems`, `contains`, `minContains`, `maxContains`, `minItems`, `maxItems`, `uniqueItems`.
 - Numbers: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`.
 - Strings: `minLength`, `maxLength`, `pattern`. The length counts code points.
 - Logic: `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`.
-- References: `$ref` to a location in the same document, `$defs`, `$anchor`. Boolean schemas.
+- References and identifiers: `$ref`, `$dynamicRef`, `$defs`, `$anchor`, `$dynamicAnchor`, `$id` at the root and in subschemas, and `$schema` at the root of a schema resource. Boolean schemas.
 
-A property name that `properties` or `patternProperties` matches is not an additional property<sup>[1](#ref-1)</sup>. `propertyNames` can contain a `pattern`.
+A property name that `properties` or `patternProperties` matches is not an additional property<sup>[1](#ref-1)</sup>. `propertyNames` can contain a `pattern`. A count keyword, such as `maxLength` or `minItems`, accepts a number with a zero fraction, such as `2.0`.
 
-Annotations such as `title`, `description`, `default`, `examples`, `format` and `x-*` keys stay in the schema, but the validator does not evaluate them<sup>[2](#ref-2)</sup>.
+`unevaluatedProperties` and `unevaluatedItems` use the annotations of the subschemas that the instance passes<sup>[1](#ref-1)</sup>. Thus they see the properties and the items that the applicators and the references evaluated. The keyword `not` gives no annotations. The sets of evaluated locations also use evaluation budget, see [Limits](#limits).
 
-The compiler compiles the target of each local `$ref` at registration. Thus a reference cannot bring an unchecked subschema to the validator.
+## Annotations and unknown keywords
+
+The keywords of the vocabularies for the format, the content and the meta-data are annotations<sup>[2](#ref-2)</sup>. The validator keeps them and does not evaluate them. This is the default behavior of 2020-12. Thus `format`, `contentEncoding`, `contentMediaType` and `contentSchema` never make an instance invalid. The compiler checks only the shape of their values: `contentEncoding` and `contentMediaType` are strings, and `contentSchema` is a schema.
+
+`title`, `description`, `default`, `examples` and `x-*` keys are annotations too. The validator ignores unknown keywords. The keywords `$recursiveRef` and `$recursiveAnchor` of draft 2019-09 are unknown keywords in 2020-12, so the validator ignores them.
+
+## Schema resources and references
+
+A document can hold more than one schema resource. The root and each subschema with `$id` start a resource. The compiler resolves `$id`, `$ref` and `$dynamicRef` against the base URI of their resource with the rules of RFC 3986<sup>[6](#ref-6)</sup>. The base URI of a root without `$id` is `validator.default_base_uri`, which is `https://schema.invalid/root.json`. The domain `.invalid` never resolves.
+
+The compiler resolves each reference one time, at registration. It also compiles the target of each reference. Thus a reference cannot bring an unchecked subschema to the validator. A reference to the `$id` of a subschema in the same document is not a remote reference.
+
+`$dynamicRef` uses the dynamic scope<sup>[1](#ref-1)</sup>. The dynamic scope is the list of the schema resources that the evaluation entered.
 
 ## Regular expressions
 
@@ -53,22 +65,32 @@ The server rejects a tool at registration with `error.UnsupportedKeyword` when a
 - Legacy octal escapes such as `\01`.
 - Other Unicode property escapes such as `\p{Letter}` or `\p{Script=Greek}`.
 
-`Server.Options.allow_unsupported_schema_keywords` accepts them. Then the validator ignores that `pattern`, and a `patternProperties` entry with that expression matches no property name.
+`Server.Options.allow_unsupported_schema_keywords` accepts them. Then the validator ignores that `pattern`, and a `patternProperties` entry with that expression matches no property name. The option has no other effect. The validator option `allow_unsupported_keywords` does the same.
 
 The server always rejects a pattern that is not a valid ECMA-262 expression, or that is larger than the limits. `addTool` then returns `error.InvalidSchema`.
 
-## Rejected keywords
+## What the validator does not support
 
-The server rejects a tool at registration with `error.UnsupportedKeyword` when its schema has one of these keywords:
+The option `allow_unsupported_schema_keywords` does not change these rules:
 
-- `unevaluatedProperties`, `unevaluatedItems`
-- `$dynamicRef`, `$dynamicAnchor`, `$recursiveRef`, `$recursiveAnchor`
-- `contentEncoding`, `contentMediaType`, `contentSchema`
-- `$id` below the root
+- Remote references. The compiler rejects a `$ref` or a `$dynamicRef` to another document with `error.RemoteRef`. The SDK never fetches a schema from the network<sup>[3](#ref-3)</sup>.
+- Custom meta-schemas. The compiler rejects a `$schema` value other than the 2020-12 dialect with `error.UnsupportedDialect`. MCP requires an error for a dialect that the SDK does not support<sup>[7](#ref-7)</sup>.
+- `$schema` in a subschema that is not the root of a schema resource. The server rejects the tool with `error.UnsupportedKeyword`.
 
-`Server.Options.allow_unsupported_schema_keywords` accepts them as annotations instead.
+The regular expression features in the [list above](#regular-expression-features-that-the-engine-does-not-support) are the only other limit.
 
-The compiler always rejects a `$ref` to another document (`error.RemoteRef`). The SDK never fetches a schema from the network<sup>[3](#ref-3)</sup>. The compiler also rejects a `$schema` value other than the 2020-12 dialect (`error.UnsupportedDialect`).
+## JSON Schema Test Suite
+
+The test `JSON Schema Test Suite draft 2020-12` in `src/mcp/schema/suite_test.zig` runs the draft 2020-12 files of the JSON Schema Test Suite. The files are in `test/fixtures/json_schema_test_suite/`, with the license and the upstream commit. The test runs the files of the required tests and eight optional files. The optional files test anchors, dynamic references, ECMA-262 regular expressions, `$id`, schemas without `$schema` and unknown keywords.
+
+Some schemas of the suite refer to a remote document of the suite. The validator never gets a schema from the network. Thus the test puts the remote documents into `$defs` of the root, each with its URI in `$id`. The core specification calls this a bundle<sup>[1](#ref-1)</sup>.
+
+On 2026-09-30, 1378 cases passed and no case failed. 38 of the passed cases used a bundle. The test skipped 34 cases. The table `skipped` in the test gives the reason for each skipped group:
+
+- The schema refers to the 2020-12 meta-schema. The validator does not get the meta-schema from the network.
+- A remote document has an `$id` that is not its retrieval URI. A bundle cannot keep both URIs.
+- The schema uses a custom meta-schema. That is a dialect other than 2020-12, and MCP requires an error for an unsupported dialect<sup>[7](#ref-7)</sup>.
+- The regular expression uses a Unicode property escape that the engine does not support.
 
 ## Limits
 
@@ -82,7 +104,7 @@ The compiler always rejects a `$ref` to another document (`error.RemoteRef`). Th
 | `max_pattern_bytes` | 4096 | The compiler rejects the schema. |
 | `max_regex_states` | 4096 | The compiler rejects the schema. |
 
-`max_regex_states` counts the instructions of one compiled expression. A counted repetition multiplies the size of its operand. The engine also rejects groups in groups deeper than 128 levels.
+`eval_budget` counts the subschema evaluations. The sets of evaluated locations for `unevaluatedProperties` and `unevaluatedItems` also use one unit for each 64 locations. `max_regex_states` counts the instructions of one compiled expression. A counted repetition multiplies the size of its operand. The engine also rejects groups in groups deeper than 128 levels.
 
 ## Derived schemas
 
@@ -104,3 +126,5 @@ const Args = struct {
 3. <a name="ref-3"></a> [MCP-TOOLS-2026-07-28](Bibliography#mcp-tools-2026-07-28): Tools, the rules for input schemas.
 4. <a name="ref-4"></a> [ECMA-262-REGEXP](Bibliography#ecma-262-regexp): ECMAScript Language Specification, RegExp objects and Annex B.
 5. <a name="ref-5"></a> [COX-REGEXP-VM](Bibliography#cox-regexp-vm): "Regular Expression Matching: the Virtual Machine Approach".
+6. <a name="ref-6"></a> [RFC3986](Bibliography#rfc3986): Uniform Resource Identifier (URI): Generic Syntax, the resolution of references.
+7. <a name="ref-7"></a> [MCP-BASIC-2026-07-28](Bibliography#mcp-basic-2026-07-28): Base protocol, the rules for the JSON Schema dialect.
