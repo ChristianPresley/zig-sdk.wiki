@@ -16,7 +16,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M3 TLS server | TLS 1.3 server, HTTPS, PEM and DER, interop tests | Done |
 | M4 Client | Client core, multi round-trip driver, stdio and HTTP clients, conformance client | Done |
 | M5 Authorization | OAuth 2.1 client and resource server helpers | Done |
-| M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages | In progress |
+| M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages, benchmarks, fuzz targets | Done, except the requirement matrix listed under Later |
 | M7 Tasks extension, v0.2.0 | The Tasks extension in the server (`tasks` option, `task_support` per tool) and in the client (`awaitTask`) | Done |
 | M8 TLS client, v0.3.0 | TLS 1.3 client with ALPN and client certificates, certificate chain verification, the HTTP client on the SDK connection | Done |
 | M9 gRPC, v0.4.0 | Protobuf, HTTP/2, HPACK, the gRPC binding | Done |
@@ -34,3 +34,5 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 - A regular expression engine for the `pattern` keyword.
 - A Unix socket transport with the stdio framing.
 - Other extensions of the specification.
+- A requirement matrix that maps every normative sentence of the specification to a test.
+- A GitHub Pages deployment of the API documentation.
