@@ -1,0 +1,43 @@
+# API Reference
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+
+The API reference of the SDK is on the documentation site: <https://christianpresley.github.io/zig-sdk/>. The Zig compiler makes the reference from the doc comments of the source code<sup>[1](#ref-1)</sup>. The site shows the reference of the last commit on `main`.
+
+**Applies to:** zig-sdk after 0.1.0, from the release that adds the `site` build step.
+
+## Modules
+
+| Module | Reference | Contents |
+| --- | --- | --- |
+| `mcp` | <https://christianpresley.github.io/zig-sdk/api/mcp/> | The protocol types, the server, the client, the extensions, the stdio, HTTP and Unix socket transports, authorization and TLS. |
+| `mcp_grpc` | <https://christianpresley.github.io/zig-sdk/api/mcp_grpc/> | The gRPC transport. See [Transport gRPC](Transport-gRPC). |
+
+The first page of the site also links to the wiki, the [Conformance](Conformance) page, the repository, the releases and the changelog.
+
+## How the site is made
+
+The workflow `.github/workflows/docs.yml` runs on each push to `main`. It runs `zig build site` and deploys `zig-out/site` to GitHub Pages<sup>[2](#ref-2)</sup>. The workflow uses only actions that GitHub owns.
+
+`zig build site` writes these files:
+
+| Path | Contents |
+| --- | --- |
+| `zig-out/site/index.html` | The first page of the site, from `docs/site/index.html`. |
+| `zig-out/site/api/mcp/` | The reference of the module `mcp`. |
+| `zig-out/site/api/mcp_grpc/` | The reference of the module `mcp_grpc`. |
+
+The CI job `docs` builds the same site on each push to `main` and on each pull request. It keeps the site as the artifact `site`.
+
+`zig build docs` writes only the reference of the module `mcp` to `zig-out/docs`.
+
+## Steps: read the reference offline
+
+1. Run `zig build site`.
+2. Serve the directory `zig-out/site` with a local web server. The reference loads a WebAssembly file, so a `file://` URL does not work.
+3. Open the address of the server in a browser.
+
+## References
+
+1. <a name="ref-1"></a> [ZIG-0.16-LANGREF](Bibliography#zig-016-langref): The Zig 0.16.0 language reference, section Doc Comments.
+2. <a name="ref-2"></a> [GH-PAGES](Bibliography#gh-pages): GitHub Pages and custom workflows.
