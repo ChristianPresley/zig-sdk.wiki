@@ -10,6 +10,7 @@
 - [Authorization](Authorization)
 - [JSON Schema Support](JSON-Schema-Support)
 - [Conformance](Conformance)
+- [Threat Model](Threat-Model)
 - [Roadmap](Roadmap)
 - [Versioning](Versioning)
 - [Contributing](Contributing)

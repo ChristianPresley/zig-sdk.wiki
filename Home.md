@@ -32,6 +32,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
 - [Transports](Transports) describes stdio, Streamable HTTP, HTTPS and the planned gRPC binding.
 - [Conformance](Conformance) shows the results of the official conformance suite.
+- [Threat Model](Threat-Model) maps the security requirements to modules and tests.
 - [Roadmap](Roadmap) lists the milestones.
 
 ## How the wiki is written
