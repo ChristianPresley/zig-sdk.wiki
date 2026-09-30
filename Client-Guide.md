@@ -50,6 +50,7 @@ const raw = try client.requestAs(arena, MyResult, "server/discover", params, .{}
 - `cancel`: a cancel token that stops the request.
 - `on_progress`, `on_log` and `on_notification`: callbacks for the notifications on the request stream.
 - `allow_input_required`: return the raw `InputRequiredResult` instead of running the hooks.
+- `allow_task`: return the `CreateTaskResult` of the Tasks extension in `Response.task` instead of waiting for the task.
 - `diagnostics`: receives the JSON-RPC error and other findings.
 
 A JSON-RPC error becomes `error.Rpc` with the error in `diagnostics.rpc_error`. When the server rejects the protocol version with `-32022` and lists ours as supported, the client retries once<sup>[5](#ref-5)</sup>.
@@ -64,6 +65,22 @@ The hooks are:
 - `elicit_url(ctx, params) !ElicitResult`: show the URL to the user. The SDK never opens it.
 - `sample(ctx, params) !CreateMessageResult`
 - `list_roots(ctx) ![]const Root`: every root must be a `file://` URI.
+
+## Tasks
+
+A client that declares the extension `io.modelcontextprotocol/tasks` in `capabilities.extensions` can receive a task instead of a tool result. See [Tasks Extension](Tasks-Extension). `callTool` then polls the task, answers its input requests with the hooks and returns the tool result. The other methods give full control:
+
+```zig
+switch (try client.callToolOrTask(arena, "slow_compute", .{ .seconds = 5 }, .{})) {
+    .complete => |result| use(result),
+    .task => |task| {
+        const done = try client.awaitTask(arena, task.taskId, .{ .timeout = .fromSeconds(60) });
+        use(try mcp.Client.taskResult(arena, done));
+    },
+}
+```
+
+`getTask`, `updateTask` and `cancelTask` send one request each. `awaitTask` returns `error.Rpc` with the task error in the diagnostics when the task failed, and `error.TaskCancelled` when the task was cancelled.
 
 ## Subscriptions
 

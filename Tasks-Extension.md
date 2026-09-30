@@ -72,6 +72,10 @@ All three task methods need the extension in `_meta.clientCapabilities.extension
 
 On Streamable HTTP, a task method must carry the `Mcp-Name` header with the `taskId`<sup>[4](#ref-4)</sup>. The client transport of the SDK sets it.
 
+## The client
+
+The client declares the extension in `capabilities.extensions`. Then `callTool` waits for a task and returns the tool result, and `callToolOrTask`, `getTask`, `updateTask`, `cancelTask` and `awaitTask` give full control. See [Client Guide](Client-Guide).
+
 ## Limits
 
 | Option | Default | Effect |
