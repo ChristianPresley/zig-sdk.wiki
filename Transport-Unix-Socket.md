@@ -27,7 +27,7 @@ try transport.serve();
 The transport takes its limits from the options of the `mcp.Server`. Each connection obeys these rules:
 
 - Requests run at the same time up to `limits.max_in_flight_requests` (256) for each connection. When all permits are in use, the reader of that connection waits.
-- `notifications/cancelled` cancels a request of the same connection only.
+- `notifications/cancelled` cancels a request of the same connection only. After the cancellation, the server writes nothing more for that request.
 - Listen streams work as on stdio.
 - The server drops a line longer than `limits.stdio.max_line_bytes` (16 MiB) and logs a warning. The connection stays open.
 - The socket carries MCP messages only. Logs go to standard error.
@@ -63,7 +63,7 @@ The options of `connect` are `path`, `limits`, `poll_interval` (50 ms), `on_noti
 
 ## Platforms
 
-Linux and macOS have Unix domain sockets. The path has 108 bytes or less on Linux and 104 bytes or less on macOS. A longer path gives `error.NameTooLong` on Linux. The SDK does not check the macOS limit, so use short paths there.
+Linux, macOS and the BSD systems have Unix domain sockets. The path must fit into the `sockaddr_un` structure of the target. The limit is 108 bytes on Linux, and 104 bytes on macOS and the BSD systems. `mcp.transport.unix.max_path_len` has the limit of the build target. A longer path makes `bind` and `connect` fail with `error.NameTooLong`.
 
 Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory. `Options.mode` has no effect on Windows, and the access control list of the directory applies.
 

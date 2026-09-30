@@ -26,6 +26,14 @@ Write a handler `fn(ctx: *mcp.RequestContext, args: Args) anyerror!mcp.Outcome(m
 
 It returns `.input_required` with an elicitation. The client answers it and sends the request again with the answers. The server keeps its state in a sealed `requestState`. See [Concepts](Concepts).
 
+## Does the validator support all of JSON Schema 2020-12?
+
+Yes, in the release after 0.1.0. The validator evaluates all keywords of 2020-12, also `unevaluatedProperties`, `unevaluatedItems`, `$dynamicRef` and `$id` in subschemas. `format` and the content keywords are annotations, as 2020-12 specifies. The draft 2020-12 files of the JSON Schema Test Suite run with the tests. The limits are remote references, custom meta-schemas and some regular expression features. See [JSON Schema Support](JSON-Schema-Support).
+
+## Does a request have a default timeout?
+
+Yes, in the release after 0.1.0. A client request without `timeout` gets `limits.request_timeout` (60 s). A longer timeout gets the upper limit `limits.max_total_timeout` (600 s). Progress notifications do not extend a timeout. A listen stream has no default timeout. See [Client Guide](Client-Guide).
+
 ## Does the validator support regular expressions?
 
 Yes, in the release after 0.1.0. The SDK has its own engine for `pattern` and `patternProperties`, with the ECMA-262 syntax. The match time is linear in the input length. Backreferences and lookaround are not available. See [JSON Schema Support](JSON-Schema-Support).

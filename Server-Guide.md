@@ -19,7 +19,7 @@ This page describes the server library: `mcp.Server`, the request context, the h
 | `request_state` | `sealed_ephemeral` seals the multi round-trip state with AES-256-GCM. `unprotected` sends it as is. | `sealed_ephemeral`. |
 | `invalid_args_policy` | `tool_error` returns a tool result with `isError`. `rpc_error` returns `-32602`. | `tool_error`. |
 | `structured_text_mirror` | Add a text block with the serialized `structuredContent` when the handler gave none. | On. |
-| `allow_unsupported_schema_keywords` | Accept schema keywords the validator does not evaluate. | Off. |
+| `allow_unsupported_schema_keywords` | Ignore a `pattern` or a `patternProperties` expression with a regular expression feature that the engine does not support. | Off. |
 | `tasks` | Enable the Tasks extension. See [Tasks Extension](Tasks-Extension). | Off. |
 | `skills` | Enable the Skills extension. See [Skills Extension](Skills-Extension). | Off. |
 | `apps` | Advertise the MCP Apps extension. See [Apps Extension](Apps-Extension). | Off. |
@@ -47,7 +47,9 @@ const Args = struct {
 };
 ```
 
-`addToolJson(def, handler)` registers a tool with a JSON Schema text and a handler that receives the raw `std.json.Value`. The server compiles every schema at registration and rejects unsupported keywords and remote references. See [JSON Schema Support](JSON-Schema-Support).
+`addToolJson(def, handler)` registers a tool with a JSON Schema text and a handler that receives the raw `std.json.Value`. The server compiles every schema at registration. The validator supports all keywords of JSON Schema 2020-12. The server rejects remote references, dialects other than 2020-12 and regular expression features that the engine does not support. See [JSON Schema Support](JSON-Schema-Support).
+
+An `x-mcp-header` annotation can be on a nested property. A chain of `properties` keywords from the root of the schema must reach that property. An annotation below `items`, `anyOf`, `$defs` or another keyword makes `addTool` fail with `error.InvalidHeaderAnnotation`. The annotated property must have the type string, integer or boolean.
 
 The server validates the arguments of every call against the input schema before the handler runs<sup>[3](#ref-3)</sup>. A violation follows `invalid_args_policy`. When a tool declares an output schema, the server validates `structuredContent` and answers `-32603` on a mismatch.
 
@@ -60,7 +62,7 @@ A handler that returns an error gives a tool result with `isError: true`. `error
 - `addResource(def, handler)` registers a resource with a fixed URI.
 - `addResourceTemplate(def, handler)` registers an RFC 6570 template<sup>[4](#ref-4)</sup>. The handler receives the matched variables.
 - `addPrompt(def, handler)` registers a prompt. The handler receives the arguments as a string map.
-- `setCompletionHandler(handler)` answers `completion/complete`. The server limits the values to 100.
+- `setCompletionHandler(handler)` answers `completion/complete`. The server limits the values to 100. A reference to an unknown or disabled prompt or resource template gets `-32602` before the handler runs.
 
 A read of an unknown resource answers `-32602` with the URI in the error data<sup>[5](#ref-5)</sup>.
 
@@ -70,8 +72,9 @@ Every handler receives `*mcp.RequestContext`. It gives you:
 
 - `arena`: memory that lives until the server sends the response.
 - `io` and `gpa`.
-- `checkCancel()`: returns `error.Canceled` when the client canceled the request.
-- `progress(value, total, message)`: sends a progress notification when the request has a progress token.
+- `checkCancel()`: returns `error.Canceled` when the client canceled the request. On HTTP, a client that closes the connection also cancels the request.
+- `progress(value, total, message)`: sends a progress notification when the request has a progress token. The server sends at most `limits.max_progress_rate_per_s` (50) notifications per second for each request.
+- `principal()`: the authorization principal on HTTP and gRPC when the transport checked a bearer token, else null.
 - `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`.
 - `hasClientCapability(path)` and `requireClientCapability(path)`.
 - `elicitResponse(key)`, `sampleResponse(key)`, `rootsResponse(key)` and `state(T)` for multi round-trip requests.
@@ -95,9 +98,17 @@ fn askName(ctx: *mcp.RequestContext, args: std.json.Value) anyerror!mcp.Outcome(
 
 The server only sends input kinds that `options.mrtr` allows and that the client declared<sup>[6](#ref-6)</sup>. Only `tools/call`, `resources/read` and `prompts/get` can answer with `input_required`.
 
+The server checks each input request before it sends it:
+
+- A URL elicitation must have a valid absolute URL<sup>[8](#ref-8)</sup>. `InputRequired.elicitUrl` returns `error.InvalidUrl` for another URL. `types.isValidUrl` has the rule.
+- The messages of a sampling request must obey the tool result rules<sup>[9](#ref-9)</sup>. A user message with a tool result has only tool results. Each tool use has a tool result in the next user message. `types.checkSamplingMessages` has the rules. A violation gets `-32603`.
+- The `includeContext` values `thisServer` and `allServers` need the client capability `sampling.context`. Without it, the request gets `-32021`.
+
+The server binds sealed `requestState` to the principal of the request: the issuer, the subject and the client id of the token. A state that another principal sends back gets `-32602` with the reason `invalid_request_state`. A task keeps the principal of the request that created it.
+
 ## Subscriptions
 
-The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, the stream ends with a result and, on stdio, a cancellation notification.
+The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, every stream ends with a result. On stdio and on a Unix socket, a cancellation notification follows the result.
 
 ## Errors
 
@@ -106,9 +117,10 @@ The server answers `subscriptions/listen` with an acknowledgment first, then wit
 | Text that is not JSON | `-32700` |
 | A message that is not JSON-RPC | `-32600` |
 | `initialize` or an unknown method | `-32601` |
-| Missing `_meta` fields, unknown tool, unknown resource | `-32602` |
+| Missing `_meta` fields, unknown tool, unknown resource, unknown completion target | `-32602` |
+| Changed or expired `requestState`, or the state of another principal | `-32602` |
 | A handler failure that is not a tool error | `-32603` |
-| Header and body mismatch on HTTP | `-32020` |
+| Header and body mismatch on HTTP and gRPC. A header value with a control character other than tab, or with a byte that is not ASCII. | `-32020` |
 | Missing client capability | `-32021` |
 | Unsupported protocol version | `-32022` |
 
@@ -130,6 +142,7 @@ The server advertises each enabled extension under `capabilities.extensions` in 
 - An HTTP body is at most 4 MiB.
 - A page has 100 items.
 - Request state lives 600 seconds.
+- A request sends at most 50 progress notifications per second.
 - The schema validator evaluates at most 100 000 subschemas per instance.
 
 ## References
@@ -141,3 +154,5 @@ The server advertises each enabled extension under `capabilities.extensions` in 
 5. <a name="ref-5"></a> [MCP-RESOURCES-2026-07-28](Bibliography#mcp-resources-2026-07-28): Resources.
 6. <a name="ref-6"></a> [MCP-MRTR-2026-07-28](Bibliography#mcp-mrtr-2026-07-28): Multi round-trip requests.
 7. <a name="ref-7"></a> [MCP-CHANGELOG-2026-07-28](Bibliography#mcp-changelog-2026-07-28): Key changes of revision 2026-07-28.
+8. <a name="ref-8"></a> [MCP-ELICITATION-2026-07-28](Bibliography#mcp-elicitation-2026-07-28): Elicitation, the URL mode.
+9. <a name="ref-9"></a> [MCP-SAMPLING-2026-07-28](Bibliography#mcp-sampling-2026-07-28): Sampling, the rules for tool uses and tool results.

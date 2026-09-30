@@ -26,7 +26,7 @@ The content type is `application/grpc+proto`. A server accepts every `applicatio
 - A multi round-trip request (`input_required`) is a new call with the answers, as on the other transports.
 - Cancellation by the client is `RST_STREAM(CANCEL)`. The server cancels the request handler when it sees the reset.
 - A notification from the client is a call the server answers with an empty stream and `grpc-status: 0`. Servers do not send requests.
-- A deadline travels in `grpc-timeout`. The server cancels the handler when it passes and answers `DEADLINE_EXCEEDED`.
+- A deadline travels in `grpc-timeout`. The server cancels the handler when it passes and answers `DEADLINE_EXCEEDED`. The SDK client sends the time that is left of the request timeout. A request without a timeout gets `limits.request_timeout` (60 s), so each call has a `grpc-timeout` by default. A listen stream has no default timeout.
 
 ## Metadata
 
@@ -40,7 +40,9 @@ The request metadata mirrors the Streamable HTTP headers<sup>[3](#ref-3)</sup> i
 | `mcp-param-*` | The tool arguments annotated with `x-mcp-header`, with the base64 sentinel for values that are not plain. |
 | `authorization` | The bearer token, when the server requires one. |
 
-The server verifies the metadata against the body with the same rules as the HTTP server. A mismatch or a missing header is the JSON-RPC error `-32020`.
+The server verifies the metadata against the body with the same rules as the HTTP server. A mismatch or a missing header is the JSON-RPC error `-32020`. The server also gives `-32020` for a raw value with a control character other than tab or a byte that is not ASCII. An annotated integer outside the safe range of JavaScript also gets `-32020`. An `x-mcp-header` annotation can be on a nested property that a chain of `properties` keywords reaches.
+
+The client removes a tool with an invalid annotation from the `tools/list` result and logs a warning. It refuses to mirror an integer outside the safe range with `error.InvalidRequest`. After a `-32020` error for a tool call, it reads `tools/list` again and sends the call one more time. See the [Client Guide](Client-Guide#header-annotations).
 
 ## Errors
 
@@ -87,7 +89,7 @@ var transport: mcp_grpc.Server = .init(io, gpa, &server, .{ .port = 50051 });
 try transport.serve();
 ```
 
-Add `.tls = &tls_server` for TLS with ALPN `h2` and `.auth = &resource_server` for bearer tokens.
+Add `.tls = &tls_server` for TLS with ALPN `h2` and `.auth = &resource_server` for bearer tokens. With `auth`, a handler reads the principal of the token with `ctx.principal()`, as on HTTP.
 
 ## Steps: connect
 

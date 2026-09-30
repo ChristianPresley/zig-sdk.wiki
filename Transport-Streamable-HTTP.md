@@ -64,6 +64,15 @@ Every request carries `MCP-Protocol-Version` and `Mcp-Method`<sup>[3](#ref-3)</s
 
 A value that is not plain visible ASCII travels as `=?base64?...?=`. The decoder requires standard base64 with padding. The server compares every header with the body before it runs the handler. A missing header or a different value gets `-32020`.
 
+An `x-mcp-header` annotation can be on a nested property that a chain of `properties` keywords reaches from the root. The server reads the body value at that property path. The server also gives `-32020` in these cases:
+
+- A raw value of `Mcp-Method`, `Mcp-Name` or `Mcp-Param-*` has a control character other than tab, or a byte that is not ASCII.
+- The body value of an annotated parameter is an integer outside the safe range of JavaScript, from -(2^53-1) to 2^53-1.
+
+## Cancellation
+
+The server reads the socket while the handler of a request runs. When the client closes the connection, the server cancels the request, also when the handler writes nothing. The handler sees the cancellation with `ctx.checkCancel()`. After the cancellation, the server sends nothing more for the request, and it closes the connection. An idle listen stream also ends when the client closes the connection.
+
 A client without headers that sends `initialize` gets the error for an unsupported protocol version, with the supported versions. The server supports 2026-07-28 only.
 
 ## The client
@@ -79,7 +88,11 @@ A client without headers that sends `initialize` gets the error for an unsupport
 | `auth` | null | An OAuth 2.1 client that answers `401` and `403` challenges. |
 | `tls` | null | The trust policy and the client certificate for `https`. Null uses the system trust store. |
 
-Each request is one `POST` on its own HTTP/1.1 connection. The client mirrors the request into the `Mcp-*` headers. It learns the `x-mcp-header` annotations from `tools/list` results. It removes a tool with an invalid annotation from the list that the application sees.
+Each request is one `POST` on its own HTTP/1.1 connection. The client mirrors the request into the `Mcp-*` headers. It learns the `x-mcp-header` annotations from `tools/list` results. It removes a tool with an invalid annotation from the list that the application sees, and it logs a warning.
+
+The client refuses to mirror an integer outside the safe range with `error.InvalidRequest`. After a `-32020` error for a tool call, the client reads `tools/list` again and sends the tool call one more time. See the [Client Guide](Client-Guide#header-annotations).
+
+The client gives each SSE event to the caller when the event arrives. Thus progress notifications arrive without delay. A request without a timeout gets `limits.request_timeout` (60 s). At the end of the timeout, the client stops the request and closes its connection. The server then cancels the request.
 
 ## Security defaults
 

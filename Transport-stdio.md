@@ -35,7 +35,7 @@ The server reads messages in a loop:
 | Message | What the server does |
 | --- | --- |
 | A request | It runs the request in its own task. |
-| `notifications/cancelled` | It cancels the request in flight with the same id<sup>[2](#ref-2)</sup>. |
+| `notifications/cancelled` | It cancels the request in flight with the same id<sup>[2](#ref-2)</sup>. It logs the id and the reason at the debug level of the log scope `mcp_cancel`. |
 | Another notification | It ignores the notification. |
 | A response from the client | It logs a warning and ignores the response. |
 | Text that is not JSON | It sends `-32700` with the id `null`. |
@@ -43,7 +43,9 @@ The server reads messages in a loop:
 
 Requests run at the same time, up to `limits.max_in_flight_requests` (256). When all permits are in use, the reader waits. A request that cannot start a task gets `-32603` with the message "Server busy".
 
-When the standard input ends, the server ends each listen stream<sup>[3](#ref-3)</sup>. A listen stream that the server ends gets a result and then a `notifications/cancelled` notification with the reason "server shutdown". Then the server waits for the requests in flight and returns.
+After a cancellation by the client, the server writes nothing more for that request. A handler that ignores the cancellation and returns a result gets no response out.
+
+When the standard input ends, the server ends each listen stream<sup>[3](#ref-3)</sup>. A listen stream that the server ends gets a result and then a `notifications/cancelled` notification with the reason "server shutdown". Only a listen stream that the server ends at shutdown gets this notification. The server knows a shutdown from a flag of the cancel token (`CancelToken.shutdown`), not from the reason text. Thus a client cancellation with the reason "server shutdown" stays a client cancellation. Then the server waits for the requests in flight and returns.
 
 ## The client
 
@@ -71,7 +73,7 @@ The options of `spawn`:
 
 The reader task sends each response to the request with the same id. It sends notifications to the request of their progress token or their subscription id. `on_notification` receives the notifications that belong to no request.
 
-When a request waits too long, or the application cancels it, the client sends `notifications/cancelled` to the server.
+When a request waits too long, or the application cancels it, the client sends `notifications/cancelled` to the server. A request without a timeout gets `limits.request_timeout` (60 s). The reader task logs each cancellation from the server at the debug level of the log scope `mcp_cancel`.
 
 ## Process management
 

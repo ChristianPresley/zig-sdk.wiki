@@ -15,15 +15,15 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `max_listen_subscriptions` | 1024 | `-32603` |
 | `max_resource_subscription_uris` | 1024 | `-32603` |
 | `max_filter_bytes` | 64 KiB | `-32603` |
-| `max_progress_rate_per_s` | 50 | The server drops progress notifications. |
-| `request_timeout` | 60 s | The client cancels the request. |
-| `max_total_timeout` | 600 s | The client cancels the request, also with progress. |
+| `max_progress_rate_per_s` | 50 per second for each request | The server does not send the notification. The client does not give it to `on_progress`. |
+| `request_timeout` | 60 s | The timeout of a client request without `RequestOptions.timeout`. The client cancels the request with `error.Timeout`. A listen stream has no default timeout. |
+| `max_total_timeout` | 600 s | The upper limit of a request timeout without `RequestOptions.max_total_timeout`. The client cancels the request with `error.Timeout`. Progress does not extend a timeout. |
 | `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. |
 | `max_lost_stream_retries` | 3 | The client does not re-issue the lost request again. |
 | `cancel_notify_timeout` | 5 s | The client drops the `notifications/cancelled` message. |
 | `request_state_ttl` | 600 s | The server rejects the sealed request state with `-32602`. |
 | `page_size` | 100 | The server divides lists into pages. |
-| `max_auto_pages` | 64 | The client does not request more pages. |
+| `max_auto_pages` | 64 | The client stops an automatic list refresh, for example the `tools/list` refresh after `-32020`. |
 | `completion_max_values` | 100 | The server sends the first values and `hasMore`. |
 | `mrtr_max_rounds_client` | 10 | `error.TooManyRounds` |
 | `max_step_up_attempts` | 3 | The authorization flow stops with an error. |
@@ -41,7 +41,7 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | --- | --- | --- |
 | `unix_socket.max_connections` | 64 | The server closes the new connection at once. |
 
-The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. See [Transport Unix Socket](Transport-Unix-Socket).
+The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. A socket path must fit into the `sockaddr_un` structure of the target, `unix.max_path_len`. A longer path gives `error.NameTooLong`. See [Transport Unix Socket](Transport-Unix-Socket).
 
 ## Streamable HTTP
 
@@ -56,7 +56,7 @@ The Unix socket transport also uses the `stdio` limits for each line and `max_in
 | `http.listen_ack_timeout` | 10 s | The client closes the stream with an error. |
 | `http.max_redirect_hops` | 3 | The icon fetcher gives `error.TooManyRedirects`. |
 
-The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` against loopback names. It answers `GET` and `DELETE` with 405. It requires a bearer token when the `auth` option is set. `reuse_address` is off.
+The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` against loopback names. It answers `GET` and `DELETE` with 405. It requires a bearer token when the `auth` option is set. `reuse_address` is off. When a client closes the connection, the server cancels the request and closes the connection.
 
 ## gRPC
 
@@ -82,7 +82,7 @@ The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` a
 | `schema.max_pattern_bytes` | 4096 | The server rejects the schema at registration. |
 | `schema.max_regex_states` | 4096 | The server rejects the schema at registration. |
 
-`schema.max_regex_states` counts the instructions of one compiled regular expression. The match time is linear in the input length multiplied by this size. See [JSON Schema Support](JSON-Schema-Support).
+`schema.eval_budget` also counts the sets of evaluated locations for `unevaluatedProperties` and `unevaluatedItems`, one unit for each 64 locations. `schema.max_regex_states` counts the instructions of one compiled regular expression. The match time is linear in the input length multiplied by this size. See [JSON Schema Support](JSON-Schema-Support).
 
 ## Skills
 
@@ -122,9 +122,14 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 
 ## Security defaults in short
 
-- The server seals the request state of multi round-trip requests with AES-256-GCM and binds it to the method, the name and the arguments.
+- The server seals the request state of multi round-trip requests with AES-256-GCM and binds it to the method, the name and the arguments. With authorization, it also binds the state to the issuer, the subject and the client id of the token.
 - The server validates tool arguments against the input schema before the handler runs.
-- The client never opens a URL from a URL elicitation itself. It gives the URL to the application.
+- The server rejects a control character other than tab and a byte that is not ASCII in the raw values of `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*`.
+- The client never opens a URL from a URL elicitation itself. It gives the URL to the application. It refuses a URL that is not a valid absolute URL.
+- The client validates a form answer against `requestedSchema`, and the messages of a sampling request against the tool result rules.
+- The client cache serves a private result only for the credential that got it.
+- The authorization clients refuse `http` metadata, registration, authorization and token endpoints unless `allow_http` is set. A `redirect_uri` must be `https` or a loopback `http` address.
+- The OAuth client sends pre-registered credentials only to the authorization server of their issuer.
 - The client verifies server certificates against a trust policy. The policy `no_verification` exists for tests only.
 - The HPACK encoder never indexes the `authorization` metadata.
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.

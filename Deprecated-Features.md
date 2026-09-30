@@ -17,6 +17,10 @@ Revision 2026-07-28 keeps some features of older revisions in a deprecated state
 
 The specification keeps the multi round-trip request itself: elicitation stays. The client answers the deprecated input kinds only when it declared them in `Client.Options.capabilities` and gave the hooks `sample` and `list_roots`.
 
+The deprecated features also include the `includeContext` values `thisServer` and `allServers` of a sampling request<sup>[1](#ref-1)</sup>. The server sends them only when the client declared the capability `sampling.context`. Else the request gets `-32021`. Omit the field or use `none`.
+
+Before the server sends a sampling request, it checks the tool result rules of the messages<sup>[2](#ref-2)</sup>. The client does the same check before it calls the hook `sample`. See [Server Guide](Server-Guide#multi-round-trip-requests) and [Client Guide](Client-Guide#multi-round-trip-requests).
+
 ## Client options
 
 | Feature | Option | Effect when on |
@@ -34,3 +38,4 @@ The specification keeps the multi round-trip request itself: elicitation stays. 
 ## References
 
 1. <a name="ref-1"></a> [MCP-DEPRECATED-2026-07-28](Bibliography#mcp-deprecated-2026-07-28): The deprecated features registry of revision 2026-07-28.
+2. <a name="ref-2"></a> [MCP-SAMPLING-2026-07-28](Bibliography#mcp-sampling-2026-07-28): Sampling, the rules for tool uses and tool results.

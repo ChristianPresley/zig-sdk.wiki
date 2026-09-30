@@ -31,7 +31,19 @@ The client stamps `_meta` on every request: the protocol version, the client inf
 
 The stdio client demuxes responses by id, and notifications by progress token and subscription id. It sends `notifications/cancelled` when the timeout of a request expires or when the application cancels it. `close()` closes the standard input of the process and waits for it. `kill()` terminates it at once.
 
-The HTTP client opens one connection and sends one `POST` per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Authorization](Authorization) for the `auth` and `auth_provider` options.
+The HTTP client opens one connection and sends one `POST` per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Header annotations](#header-annotations). It gives each SSE event to the caller when the event arrives.
+
+See [Authorization](Authorization) for the `auth` and `auth_provider` options.
+
+## Header annotations
+
+The HTTP client and the gRPC client mirror the tool parameters with an `x-mcp-header` annotation<sup>[4](#ref-4)</sup>. An annotation can be on a nested property. The client reads the value at the property path in the arguments.
+
+The client removes a tool from the `tools/list` result when an annotation is not valid. For example, a chain of `properties` keywords from the root must reach the annotated property. An annotation below `items`, `anyOf` or `$defs` is not valid. The client logs a warning with the tool name and the reason. The optional hook `tool_headers.on_reject` of the transport receives each rejection.
+
+The client mirrors an integer only when it is in the safe range of JavaScript, from -(2^53-1) to 2^53-1. For another integer, the request fails with `error.InvalidRequest` before the client sends it.
+
+When the server answers a tool call with `-32020`, the tool schema can have new annotations. The client then reads all pages of `tools/list` again and sends the tool call one more time. The limit of the pages is `limits.max_auto_pages` (64).
 
 ## Requests
 
@@ -47,16 +59,32 @@ const raw = try client.requestAs(arena, MyResult, "server/discover", params, .{}
 
 `RequestOptions` has:
 
-- `timeout`: the deadline for the whole request, with every multi round-trip round.
+- `timeout`: the time for the whole request, with every multi round-trip round. Null uses `limits.request_timeout` (60 s). Progress notifications do not extend the timeout. When the time ends, the client cancels the request and returns `error.Timeout`.
+- `max_total_timeout`: the upper limit of `timeout`. Null uses `limits.max_total_timeout` (600 s). A longer `timeout` gets this value.
 - `cancel`: a cancel token that stops the request.
-- `on_progress`, `on_log` and `on_notification`: callbacks for the notifications on the request stream.
+- `on_progress`, `on_log` and `on_notification`: callbacks for the notifications on the request stream. `on_progress` receives at most `limits.max_progress_rate_per_s` (50) notifications per second. The client drops the other progress notifications.
 - `allow_input_required`: return the raw `InputRequiredResult`. The client does not call the hooks.
 - `allow_task`: return the `CreateTaskResult` of the Tasks extension in `Response.task`. The client does not wait for the task.
-- `cache_mode`: `default` serves a cached result when the server gave it a lifetime, `bypass` never touches the cache, `refresh` stores the fresh result. The cache is off unless `Options.cache.enabled` is set. A list-changed notification on a listen stream drops the cached lists, and `invalidateCache()` drops everything.
+- `cache_mode`: `default` serves a cached result when the server gave it a lifetime, `bypass` never touches the cache, `refresh` stores the fresh result. The cache is off unless `Options.cache.enabled` is set. See [The result cache](#the-result-cache).
 - `retry`: what to do when the client loses the stream before a response byte arrived. `auto` re-issues idempotent methods with a new id, `never` does not, and `force` re-issues every method. The limit is `limits.max_lost_stream_retries` (3).
 - `diagnostics`: receives the JSON-RPC error and other findings.
 
+A `subscriptions/listen` stream has no default timeout. It gets `timeout` and `max_total_timeout` only when the caller sets them.
+
+When a tool has an output schema in the `listTools` result, the client checks the `structuredContent` of each `callTool` result against it<sup>[11](#ref-11)</sup>. On a mismatch, the client logs a warning and sets `diagnostics.structured_content_invalid`. The result stays available to the caller.
+
 A JSON-RPC error becomes `error.Rpc` with the error in `diagnostics.rpc_error`. When the server rejects the protocol version with `-32022` and lists ours as supported, the client retries once<sup>[5](#ref-5)</sup>.
+
+## The result cache
+
+With `Options.cache.enabled`, the client keeps the results of discovery, list and read requests that carry a positive `ttlMs`<sup>[12](#ref-12)</sup>. The cache uses these rules:
+
+- A `private` result, and a result without `cacheScope`, belongs to one credential. The transport gives the credential: the bearer token on HTTP, or the `authorization` metadata on gRPC. The cache keeps the SHA-256 digest of the credential, not the credential.
+- The cache serves a private result only for the same credential. When the credential changes, the cache drops the private results.
+- A request with `requestState` or `inputResponses` does not use the cache.
+- After an error `-32602` for a request with a cursor, the cache drops the cached pages of that list.
+- A list-changed notification on a listen stream drops the cached lists.
+- `connect()` and `invalidateCache()` drop every cached result.
 
 ## Multi round-trip requests
 
@@ -64,9 +92,9 @@ When a result says `input_required`, the client runs one hook per input request<
 
 The hooks are:
 
-- `elicit_form(ctx, params) !ElicitResult`
-- `elicit_url(ctx, params) !ElicitResult`: show the URL to the user. The SDK never opens it.
-- `sample(ctx, params) !CreateMessageResult`
+- `elicit_form(ctx, params) !ElicitResult`: the client validates the accepted content against `requestedSchema`. A mismatch gives `error.HookFailed`.
+- `elicit_url(ctx, params) !ElicitResult`: show the URL to the user. The SDK never opens it. Before the hook runs, the client checks that the URL is a valid absolute URL with `types.isValidUrl`<sup>[13](#ref-13)</sup>. Another URL gives `error.InvalidResponse`.
+- `sample(ctx, params) !CreateMessageResult`: before the hook runs, the client checks the tool result rules of the messages with `types.checkSamplingMessages`<sup>[14](#ref-14)</sup>. A violation gives `error.InvalidResponse`.
 - `list_roots(ctx) ![]const Root`: every root must be a `file://` URI.
 
 ## Tasks
@@ -142,3 +170,7 @@ The `icon_decoder` hook receives each checked image, also PNG and JPEG. It can d
 8. <a name="ref-8"></a> [MCP-BASIC-2026-07-28](Bibliography#mcp-basic-2026-07-28): Icons, the MIME types and their security considerations.
 9. <a name="ref-9"></a> [RFC2397](Bibliography#rfc2397): The `data` URL scheme.
 10. <a name="ref-10"></a> [RFC6454](Bibliography#rfc6454): The origin of a URI.
+11. <a name="ref-11"></a> [MCP-TOOLS-2026-07-28](Bibliography#mcp-tools-2026-07-28): Tools, the output schema and structured content.
+12. <a name="ref-12"></a> [MCP-CACHING-2026-07-28](Bibliography#mcp-caching-2026-07-28): Caching, the scope of a result.
+13. <a name="ref-13"></a> [MCP-ELICITATION-2026-07-28](Bibliography#mcp-elicitation-2026-07-28): Elicitation, the URL mode.
+14. <a name="ref-14"></a> [MCP-SAMPLING-2026-07-28](Bibliography#mcp-sampling-2026-07-28): Sampling, the rules for tool uses and tool results.

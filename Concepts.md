@@ -29,15 +29,23 @@ Every result carries `resultType`. The value `complete` means that the request i
 
 A server cannot send requests to a client in this revision. When a tool needs input, the server answers with `resultType: "input_required"` and a set of input requests<sup>[5](#ref-5)</sup>. The client answers each input request and sends the original request again with a new `id`, the answers and the opaque `requestState`.
 
-The SDK seals `requestState` with AES-256-GCM, because the client can change it. A changed or expired state gets the error `-32602`.
+The SDK seals `requestState` with AES-256-GCM, because the client can change it. A changed or expired state gets the error `-32602`. When the transport checked a bearer token, the SDK also binds the state to the principal: the issuer, the subject and the client id. The state of another principal gets the error `-32602` too.
 
 ## Subscriptions
 
 A client opens one long-lived `subscriptions/listen` request and tells which events it wants<sup>[6](#ref-6)</sup>. The server first acknowledges the subscription, then sends events as notifications on the same stream. Every event carries the subscription id.
 
+## Cancellation and timeouts
+
+A client cancels a request with `notifications/cancelled` on stdio and on a Unix socket<sup>[9](#ref-9)</sup>. On HTTP, the client closes the connection, and on gRPC, it resets the stream. After a cancellation by the client, the server sends nothing more for the request. The reason text of a cancellation has no effect on the behavior. The SDK logs the id and the reason of each `notifications/cancelled` that it receives. The log has the debug level and the log scope `mcp_cancel`.
+
+The SDK client gives each request a timeout. The default is `limits.request_timeout` (60 s), and the upper limit is `limits.max_total_timeout` (600 s). Progress notifications do not extend the timeout. A listen stream has no default timeout. At the end of the timeout, the client cancels the request.
+
+The server and the client limit the progress notifications of one request to `limits.max_progress_rate_per_s` (50) per second<sup>[10](#ref-10)</sup>. The other notifications do not go out, or do not get to the application.
+
 ## Caching
 
-The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<sup>[7](#ref-7)</sup>. The SDK stamps both. The default is no caching (`ttlMs: 0`, `cacheScope: "private"`).
+The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<sup>[7](#ref-7)</sup>. The SDK stamps both. The default is no caching (`ttlMs: 0`, `cacheScope: "private"`). The client cache is off by default. When it is on, the client serves a private result only for the credential of the request that got it. See [Client Guide](Client-Guide#the-result-cache).
 
 ## Transports
 
@@ -53,3 +61,5 @@ A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. 
 6. <a name="ref-6"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions.
 7. <a name="ref-7"></a> [MCP-CACHING-2026-07-28](Bibliography#mcp-caching-2026-07-28): Caching.
 8. <a name="ref-8"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, and the rules for custom transports.
+9. <a name="ref-9"></a> [MCP-CANCELLATION-2026-07-28](Bibliography#mcp-cancellation-2026-07-28): Cancellation of requests.
+10. <a name="ref-10"></a> [MCP-PROGRESS-2026-07-28](Bibliography#mcp-progress-2026-07-28): Progress notifications and their rate.
