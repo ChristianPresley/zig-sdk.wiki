@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and three transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
+zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and four transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The rows that name a later release apply to the zig-sdk release after 0.1.0.
 
 ## What the SDK gives you
 
@@ -14,24 +14,32 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Server engine: tools, resources, resource templates, prompts, completion, pagination | Done. |
 | Multi round-trip requests with sealed request state | Done. |
 | Subscriptions (`subscriptions/listen`) | Done. |
-| JSON Schema 2020-12 validation of tool arguments and structured output | Done. A subset without regular expressions. |
+| JSON Schema 2020-12 validation of tool arguments and structured output | Done. A subset. `pattern` and `patternProperties` in the release after 0.1.0, see [JSON Schema Support](JSON-Schema-Support). |
 | stdio transport (server and client) | Done. |
 | Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
 | TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |
+| RSA certificate keys and the X25519MLKEM768 hybrid key exchange | Release after 0.1.0. See [TLS and Certificates](TLS-and-Certificates). |
 | TLS 1.3 client | Done. See [TLS and Certificates](TLS-and-Certificates). |
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
+| OAuth client credentials and enterprise-managed authorization extensions | Release after 0.1.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
+| Unix socket transport (server and client) | Release after 0.1.0. See [Transport Unix Socket](Transport-Unix-Socket). |
 | Tasks extension | Done. See [Tasks Extension](Tasks-Extension). |
+| Skills extension | Release after 0.1.0. See [Skills Extension](Skills-Extension). |
+| MCP Apps extension | Release after 0.1.0. See [Apps Extension](Apps-Extension). |
+| Client icon rules | Release after 0.1.0. See [Client Guide](Client-Guide#icons). |
 
 ## Where to start
 
 - [Getting Started](Getting-Started) tells you how to add the SDK to a Zig project and run the first server.
 - [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
-- [Transports](Transports) compares stdio, Streamable HTTP, HTTPS and the gRPC binding. [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP) and [Transport gRPC](Transport-gRPC) describe each one.
+- [Transports](Transports) compares stdio, Streamable HTTP, HTTPS, the gRPC binding and the Unix socket transport. [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP), [Transport gRPC](Transport-gRPC) and [Transport Unix Socket](Transport-Unix-Socket) describe each one.
 - [Resource Templates](Resource-Templates) describes the URI templates of resources.
+- [Tasks Extension](Tasks-Extension), [Skills Extension](Skills-Extension) and [Apps Extension](Apps-Extension) describe the optional extensions.
+- [API Reference](API-Reference) links the reference of each module on the documentation site.
 - [Deploy Reverse Proxy](Deploy-Reverse-Proxy) tells you how to put the HTTP server behind nginx or Caddy.
 - [Conformance](Conformance) shows the results of the official conformance suite.
 - [Threat Model](Threat-Model) maps the security requirements to modules and tests.

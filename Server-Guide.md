@@ -20,6 +20,10 @@ This page describes the server library: `mcp.Server`, the request context, the h
 | `invalid_args_policy` | `tool_error` returns a tool result with `isError`. `rpc_error` returns `-32602`. | `tool_error`. |
 | `structured_text_mirror` | Add a text block with the serialized `structuredContent` when the handler gave none. | On. |
 | `allow_unsupported_schema_keywords` | Accept schema keywords the validator does not evaluate. | Off. |
+| `tasks` | Enable the Tasks extension. See [Tasks Extension](Tasks-Extension). | Off. |
+| `skills` | Enable the Skills extension. See [Skills Extension](Skills-Extension). | Off. |
+| `apps` | Advertise the MCP Apps extension. See [Apps Extension](Apps-Extension). | Off. |
+| `authorization_extensions` | Advertise the authorization extensions of the authorization server. See [Authorization](Authorization#authorization-extensions). | All off. |
 | `limits` | Sizes, counts and durations. See [Limits](#limits). | The defaults in `Limits.zig`. |
 
 ## Tools
@@ -109,6 +113,14 @@ The server answers `subscriptions/listen` with an acknowledgment first, then wit
 | Unsupported protocol version | `-32022` |
 
 The SDK never sends `-32002` or `-32042`. Those codes belong to older revisions<sup>[7](#ref-7)</sup>.
+
+## Extensions
+
+The server advertises each enabled extension under `capabilities.extensions` in the `server/discover` result:
+
+- The Tasks extension runs a tool call as a task. See [Tasks Extension](Tasks-Extension).
+- The Skills extension publishes skills with `addSkill` and `addDynamicSkill`. See [Skills Extension](Skills-Extension).
+- The MCP Apps extension gives views with `addUiResource` and `addUiResourceHandler`. `ToolDef.ui` links a tool to its view, and `checkUiLinks` checks the links. See [Apps Extension](Apps-Extension).
 
 ## Limits
 

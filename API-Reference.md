@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-The API reference of the SDK is on the documentation site: <https://christianpresley.github.io/zig-sdk/>. The Zig compiler makes the reference from the doc comments of the source code<sup>[1](#ref-1)</sup>. The site shows the reference of the last commit on `main`.
+The API reference of the SDK is on the documentation site: <https://christianpresley.github.io/zig-sdk/>. The Zig compiler makes the reference from the doc comments of the source code<sup>[1](#ref-1)</sup>. The workflow `docs.yml` deploys the site from the last commit on `main`.
 
-**Applies to:** zig-sdk after 0.1.0, from the release that adds the `site` build step.
+**Applies to:** the zig-sdk release after 0.1.0.
 
 ## Modules
 
@@ -17,7 +17,7 @@ The first page of the site also links to the wiki, the [Conformance](Conformance
 
 ## How the site is made
 
-The workflow `.github/workflows/docs.yml` runs on each push to `main`. It runs `zig build site` and deploys `zig-out/site` to GitHub Pages<sup>[2](#ref-2)</sup>. The workflow uses only actions that GitHub owns.
+The workflow `.github/workflows/docs.yml` runs on each push to `main`. It runs `zig build site` and deploys `zig-out/site` to GitHub Pages<sup>[2](#ref-2)</sup>. The workflow uses only actions that GitHub owns: `actions/configure-pages`<sup>[3](#ref-3)</sup>, `actions/upload-pages-artifact`<sup>[4](#ref-4)</sup> and `actions/deploy-pages`<sup>[5](#ref-5)</sup>. The site is available when the repository has GitHub Pages enabled with the source GitHub Actions.
 
 `zig build site` writes these files:
 
@@ -27,7 +27,7 @@ The workflow `.github/workflows/docs.yml` runs on each push to `main`. It runs `
 | `zig-out/site/api/mcp/` | The reference of the module `mcp`. |
 | `zig-out/site/api/mcp_grpc/` | The reference of the module `mcp_grpc`. |
 
-The CI job `docs` builds the same site on each push to `main` and on each pull request. It keeps the site as the artifact `site`.
+The CI job `docs` runs `zig build docs site` on each push to `main` and on each pull request. It keeps the site as the artifact `site`.
 
 `zig build docs` writes only the reference of the module `mcp` to `zig-out/docs`.
 
@@ -41,3 +41,6 @@ The CI job `docs` builds the same site on each push to `main` and on each pull r
 
 1. <a name="ref-1"></a> [ZIG-0.16-LANGREF](Bibliography#zig-016-langref): The Zig 0.16.0 language reference, section Doc Comments.
 2. <a name="ref-2"></a> [GH-PAGES](Bibliography#gh-pages): GitHub Pages and custom workflows.
+3. <a name="ref-3"></a> [GH-ACTION-CONFIGURE-PAGES](Bibliography#gh-action-configure-pages): The action `actions/configure-pages`.
+4. <a name="ref-4"></a> [GH-ACTION-UPLOAD-PAGES-ARTIFACT](Bibliography#gh-action-upload-pages-artifact): The action `actions/upload-pages-artifact`.
+5. <a name="ref-5"></a> [GH-ACTION-DEPLOY-PAGES](Bibliography#gh-action-deploy-pages): The action `actions/deploy-pages`.
