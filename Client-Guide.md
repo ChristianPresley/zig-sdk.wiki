@@ -26,11 +26,12 @@ The client stamps `_meta` on every request: the protocol version, the client inf
 | --- | --- |
 | In-memory link to a server in the same process | `mcp.transport.memory.ClientLink.init(io, gpa, &server).transport()` |
 | stdio with a child process | `mcp.transport.stdio.Client.spawn(io, gpa, .{ .argv = ... })` then `.transport()` |
+| Unix domain socket | `mcp.transport.unix.Client.connect(io, gpa, .{ .path = ... })` then `.transport()`. See [Transport Unix Socket](Transport-Unix-Socket). |
 | Streamable HTTP and HTTPS | `mcp.transport.HttpClient.init(io, gpa, .{ .url = ... })` then `.transport()`. For `https`, `tls = .{ .trust = ..., .identity = ... }` sets the trust policy and a client certificate. The default is the system trust store. See [TLS and Certificates](TLS-and-Certificates). |
 
 The stdio client demuxes responses by id, and notifications by progress token and subscription id. It sends `notifications/cancelled` when the timeout of a request expires or when the application cancels it. `close()` closes the standard input of the process and waits for it. `kill()` terminates it at once.
 
-The HTTP client opens one connection and sends one `POST` per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Authorization](Authorization) for the `auth` option.
+The HTTP client opens one connection and sends one `POST` per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Authorization](Authorization) for the `auth` and `auth_provider` options.
 
 ## Requests
 
@@ -84,11 +85,50 @@ switch (try client.callToolOrTask(arena, "slow_compute", .{ .seconds = 5 }, .{})
 
 `getTask`, `updateTask` and `cancelTask` send one request each. `awaitTask` returns `error.Rpc` with the task error in the diagnostics when the task failed, and `error.TaskCancelled` when the server canceled the task.
 
+## Skills and Apps
+
+The client has methods for two more extensions:
+
+- Skills: `listSkills`, `getSkill`, `readDirectory` and `readSkillFile`. `readSkillFile` verifies the size, the digest and the frontmatter of each file against the skill entry. See [Skills Extension](Skills-Extension).
+- Apps: declare the extension with `mcp.protocol.apps.declare`. Then `toolUi` gives the UI metadata of a tool, and `readUiResource` reads its view. See [Apps Extension](Apps-Extension).
+
 ## Subscriptions
 
 `listen(arena, filter, options)` opens the stream. The `on_notification` callback receives the acknowledgment and every event. The call returns when the server closes the stream, or with `error.Canceled` when the cancel token fires.
 
 A lost stream ends the call with `error.Closed`. Pass `.retry = .force` to open the stream again with a new id, for example after the stdio client restarted the server process<sup>[7](#ref-7)</sup>.
+
+## Icons
+
+A server can attach `icons` to `Implementation`, `Tool`, `Resource`, `ResourceTemplate`, `ResourceLink` and `Prompt`. The client treats the icon metadata and the icon bytes as data from a source that it does not trust<sup>[8](#ref-8)</sup>. `mcp.icons` has the rules, and `mcp.Client` applies them with the client options.
+
+```zig
+var client: mcp.Client = .init(gpa, io, .{
+    .info = .{ .name = "cli", .version = "0.1.0" },
+    .icons = .{ .formats = .{ .svg = true } },
+    .hooks = .{ .icon_decoder = sanitizeIcon, .userdata = &app },
+});
+const icon = client.selectIcon(tool.icons, .{ .size = 32, .theme = .dark }, server_url) orelse return;
+const image = try client.fetchIcon(arena, icon, .{ .server_url = server_url });
+show(image.format, image.bytes);
+```
+
+The client obeys these rules:
+
+- The `src` is an `https` URL or a `data:` URI<sup>[9](#ref-9)</sup>. The client rejects each other scheme, for example `http:`, `javascript:`, `file:`, `ftp:` and `ws:`, with `error.UnsupportedScheme`. An `https` URL with user information gives `error.InvalidUri`.
+- An `https` icon must have the origin of the MCP endpoint<sup>[10](#ref-10)</sup>. `server_url` gives that origin. The origin includes the scheme, so an `http` endpoint never matches an `https` icon. Without a server URL, for example on stdio, only `data:` icons and the trusted origins pass.
+- `Policy.trusted_origins` adds other origins. `Policy.origins = .any` disables the origin rule. `Policy.origins = .none` accepts only `data:` icons. `Policy.allow_data = false` rejects `data:` icons.
+- The fetch sends one `GET` request for each redirect step, with only the headers `host`, `connection`, `accept` and `accept-encoding`. It sends no cookie and no `Authorization` header. It sends a client certificate only when the `tls` option of `fetchIcon` has an identity.
+- A redirect must stay on the origin of the icon URL and on `https`. The client follows at most `limits.http.max_redirect_hops` (3) redirects. After that, it gives `error.TooManyRedirects`.
+- The magic bytes set the format. The media type of the response or of the `data:` URI applies first. The `mimeType` of the icon applies when that type is absent or generic. A mismatch gives `error.MimeMismatch`, and an unknown format gives `error.UnknownFormat`.
+- PNG and JPEG are on by default and need no decoder. GIF, WebP and SVG are off by default. They pass only when the policy turns them on and the `icon_decoder` hook is set. An SVG image can contain script.
+- The client reads the width and the height from the PNG, JPEG, GIF and WebP header. A value above `limits.icon.max_dimension` gives `error.DimensionsTooLarge`.
+
+The `icon_decoder` hook receives each checked image, also PNG and JPEG. It can decode, clean or convert the image. It returns an error to reject the image, and the client then gives `error.DecoderFailed`. The client gives the result of the hook to the caller.
+
+`selectIcon` ranks the candidates by theme first, then by size, then by their order. For the theme, an equal theme wins over an icon without a theme, and that icon wins over another theme. For the size, an exact size wins. Then an icon with `sizes = ["any"]` or without `sizes`, then the smallest larger size, then the largest smaller size. The function uses only the declared `mimeType` for the format rule. Without an `icon_decoder`, it removes GIF, WebP and SVG icons.
+
+`fetchIcon` returns an `icons.Image` with the format, the bytes and the dimensions. The dimensions are null for SVG. The errors are in `icons.Error`, for example `OriginNotAllowed`, `RedirectRefused`, `MimeMismatch`, `TooLarge` and `Timeout`. The functions `mcp.icons.checkSource`, `decodeData`, `inspect`, `select` and `fetch` give the same rules without a client. See [Limits and Security](Limits-and-Security#icons) for the limits.
 
 ## References
 
@@ -99,3 +139,6 @@ A lost stream ends the call with `error.Closed`. Pass `.retry = .force` to open 
 5. <a name="ref-5"></a> [MCP-VERSIONING-2026-07-28](Bibliography#mcp-versioning-2026-07-28): Version negotiation.
 6. <a name="ref-6"></a> [MCP-SEP-2322](Bibliography#mcp-sep-2322): Multi round-trip requests.
 7. <a name="ref-7"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions, and a new listen request after a reconnection.
+8. <a name="ref-8"></a> [MCP-BASIC-2026-07-28](Bibliography#mcp-basic-2026-07-28): Icons, the MIME types and their security considerations.
+9. <a name="ref-9"></a> [RFC2397](Bibliography#rfc2397): The `data` URL scheme.
+10. <a name="ref-10"></a> [RFC6454](Bibliography#rfc6454): The origin of a URI.

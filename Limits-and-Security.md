@@ -35,6 +35,14 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `stdio.max_line_bytes` | 16 MiB | The server drops the line and logs a warning. |
 | `stdio.read_buffer` | 64 KiB | For a longer line, the reader uses a buffer that grows. |
 
+## Unix socket
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `unix_socket.max_connections` | 64 | The server closes the new connection at once. |
+
+The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. See [Transport Unix Socket](Transport-Unix-Socket).
+
 ## Streamable HTTP
 
 | Limit | Default | On overflow |
@@ -46,7 +54,7 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `http.head_timeout` | 10 s | The connection closes. |
 | `http.sse_keepalive` | 15 s | A comment line keeps the stream open. |
 | `http.listen_ack_timeout` | 10 s | The client closes the stream with an error. |
-| `http.max_redirect_hops` | 3 | The client does not go to the next redirect. |
+| `http.max_redirect_hops` | 3 | The icon fetcher gives `error.TooManyRedirects`. |
 
 The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` against loopback names. It answers `GET` and `DELETE` with 405. It requires a bearer token when the `auth` option is set. `reuse_address` is off.
 
@@ -71,6 +79,29 @@ The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` a
 | `schema.max_ref_hops` | 64 | The instance is invalid. |
 | `schema.max_errors` | 32 | The report stops at the limit. |
 | `schema.eval_budget` | 100000 | The instance is invalid. |
+| `schema.max_pattern_bytes` | 4096 | The server rejects the schema at registration. |
+| `schema.max_regex_states` | 4096 | The server rejects the schema at registration. |
+
+`schema.max_regex_states` counts the instructions of one compiled regular expression. The match time is linear in the input length multiplied by this size. See [JSON Schema Support](JSON-Schema-Support).
+
+## Skills
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `skills.max_files` | 512 | The server rejects the skill at registration with `error.TooManySkillFiles`. The client rejects the entry. |
+| `skills.max_bytes` | 16 MiB | The server rejects the skill at registration with `error.SkillTooLarge`. The client rejects the entry. |
+
+The defaults are the limits of the Skills extension. A host must accept skills up to these limits, so the client uses the larger of its value and the limit of the extension. The server applies the value that the application sets. See [Skills Extension](Skills-Extension).
+
+## Icons
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `icon.max_bytes` | 1 MiB | `error.TooLarge`. The fetcher stops the read at the limit. |
+| `icon.max_dimension` | 4096 pixels | `error.DimensionsTooLarge` |
+| `icon.timeout` | 10 s | `error.Timeout`. The time includes the redirects. A `data:` URI has no timeout. |
+
+The icon fetcher also uses `http.max_redirect_hops`. See the icons section of the [Client Guide](Client-Guide#icons).
 
 ## URI templates
 
@@ -96,3 +127,8 @@ The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` a
 - The client never opens a URL from a URL elicitation itself. It gives the URL to the application.
 - The client verifies server certificates against a trust policy. The policy `no_verification` exists for tests only.
 - The HPACK encoder never indexes the `authorization` metadata.
+- The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
+- The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.
+- The Unix socket server sets the mode `0600` on its socket file and never replaces a file that is not a socket.
+- An RSA key verifies each signature before the signature goes out.
+- The client verifies each skill file against the size and the digest of the skill entry.
