@@ -9,6 +9,7 @@
 - [TLS and Certificates](TLS-and-Certificates)
 - [Authorization](Authorization)
 - [JSON Schema Support](JSON-Schema-Support)
+- [Tasks Extension](Tasks-Extension)
 - [Conformance](Conformance)
 - [Threat Model](Threat-Model)
 - [Roadmap](Roadmap)

@@ -17,7 +17,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M4 Client | Client core, multi round-trip driver, stdio and HTTP clients, conformance client | Done |
 | M5 Authorization | OAuth 2.1 client and resource server helpers | Done |
 | M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages | In progress |
-| M7 Tasks extension, v0.2.0 | The `mcp_tasks` module for the Tasks extension | Open |
+| M7 Tasks extension, v0.2.0 | The Tasks extension in the server (`tasks` option, `task_support` per tool) | Done in the server. The client driver is open. |
 | M8 TLS client, v0.3.0 | TLS 1.3 client with ALPN and client certificates, certificate chain verification | Open |
 | M9 gRPC, v0.4.0 | Protobuf, HTTP/2, HPACK, the gRPC binding | Open |
 | M10 Documentation and STE completion, v0.5.0 | Full dictionary, strict linter, all wiki pages | Open |

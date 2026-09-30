@@ -12,8 +12,10 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 | --- | --- | --- |
 | Server, `--requirements 2026-07-28` | 37 scored | All pass. The baseline is empty. |
 | Client, `--requirements 2026-07-28` | 32 scored (7 protocol, 25 authorization) | All pass. The baseline is empty. |
-| Not scored: Tasks extension | 10 | Fail until the extension module exists. |
+| Not scored: Tasks extension | 10 | All functional checks pass. The check `wire-schema-valid` fails in each scenario, see below. |
 | Not scored: authorization extensions | 6 | Fail. Client credentials, DPoP and workload identity are out of scope. |
+
+The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for every scenario that creates a task. The suite does not score these scenarios. See [Tasks Extension](Tasks-Extension).
 
 ## Steps: run the suite
 
