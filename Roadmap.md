@@ -36,6 +36,27 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | A requirement matrix that maps every normative sentence of the specification to a test | Done. Each of the 733 sentences has tests or a reason. No sentence has the state "gap". | [Conformance](Conformance#requirement-matrix) |
 | A GitHub Pages deployment of the API documentation | Done. The workflow `docs.yml` deploys the site from `main`. | [API Reference](API-Reference) |
 
+## Open items
+
+| Item | State |
+| --- | --- |
+| A release of the work of milestones M7 to M11 | Open. The work is on `main`, and the changelog lists it under "Unreleased". The last release is 0.1.0. The next release is a minor release. See [Versioning](Versioning). |
+
+## Later
+
+The plan of the project has these items, but no milestone has them yet.
+
+- The cipher suites `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512` as an option in the TLS client and server.
+- Record padding in the TLS client and server.
+- The `certificate_authorities` extension in the TLS client and server.
+- Certificate revocation and name constraints in the TLS client.
+- Signatures with RSA-PSS keys (`id-RSASSA-PSS`). The SDK verifies the signatures of these keys, but it cannot sign with them.
+- An external security review of the TLS code.
+- A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. See [Transport gRPC](Transport-gRPC).
+- A custom transport on RFC 6455 connections (`WebSocket`).
+- Rate limits per principal for tools and logging.
+- An authorization server, and token storage in the keychain of the host.
+
 ## Known limits
 
 These limits are not on the roadmap. Each page tells the reason.

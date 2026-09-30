@@ -120,8 +120,10 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 ## Not covered yet
 
 - Rate limits per principal for tools and logging.
-- Certificate revocation and name constraints in the TLS client (planned with the client).
+- Certificate revocation and name constraints in the TLS client.
 - An external security review of the TLS code.
+
+The [Roadmap](Roadmap#later) lists these items.
 
 ## References
 
