@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. Dates are not promised.
+This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates.
 
-**Applies to:** zig-sdk 0.1.0.
+**Applies to:** zig-sdk 0.1.0 and the release after 0.1.0.
 
 ## Milestones
 
@@ -16,22 +16,31 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M3 TLS server | TLS 1.3 server, HTTPS, PEM and DER, interop tests | Done |
 | M4 Client | Client core, multi round-trip driver, stdio and HTTP clients, conformance client | Done |
 | M5 Authorization | OAuth 2.1 client and resource server helpers | Done |
-| M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages, benchmarks, fuzz targets | Done, except the requirement matrix listed under Later |
-| M7 Tasks extension, v0.2.0 | The Tasks extension in the server (`tasks` option, `task_support` per tool) and in the client (`awaitTask`) | Done |
-| M8 TLS client, v0.3.0 | TLS 1.3 client with ALPN and client certificates, certificate chain verification, the HTTP client on the SDK connection | Done |
-| M9 gRPC, v0.4.0 | Protobuf, HTTP/2, HPACK, the gRPC binding | Done |
-| M10 Documentation and STE completion, v0.5.0 | Full dictionary, strict linter, all wiki pages | Open |
+| M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages, benchmarks, fuzz targets | Done. M11 added the requirement matrix. |
+| M7 Tasks extension | The Tasks extension in the server (`tasks` option, `task_support` per tool) and in the client (`awaitTask`) | Done |
+| M8 TLS client | TLS 1.3 client with ALPN and client certificates, certificate chain verification, the HTTP client on the SDK connection | Done |
+| M9 gRPC | Protobuf, HTTP/2, HPACK, the gRPC binding | Done |
+| M10 Documentation and STE completion | Full dictionary, strict linter, all wiki pages | Done |
+| M11 Open and later items | The items in the next table | Done |
 
-## Open items in the client
+## Items of milestone M11
 
-- Icon fetching rules.
+| Item | State | Page |
+| --- | --- | --- |
+| Icon rules in the client | Done | [Client Guide](Client-Guide#icons) |
+| RSA certificates and RSA-PSS signatures in the TLS server | Done. The TLS client can also use an RSA client certificate. | [TLS and Certificates](TLS-and-Certificates) |
+| Post-quantum key exchange (`X25519MLKEM768`) in the TLS client and server | Done. It is the first group of the default order. | [TLS and Certificates](TLS-and-Certificates) |
+| A regular expression engine for the `pattern` keyword | Done. The validator also supports all other keywords of JSON Schema 2020-12. | [JSON Schema Support](JSON-Schema-Support) |
+| A Unix socket transport with the stdio framing | Done | [Transport Unix Socket](Transport-Unix-Socket) |
+| Other extensions of the specification | Done: OAuth client credentials, enterprise-managed authorization, Skills and MCP Apps | [Authorization](Authorization), [Skills Extension](Skills-Extension), [Apps Extension](Apps-Extension) |
+| A requirement matrix that maps every normative sentence of the specification to a test | Done. Each of the 733 sentences has tests or a reason. No sentence has the state "gap". | [Conformance](Conformance#requirement-matrix) |
+| A GitHub Pages deployment of the API documentation | Done. The workflow `docs.yml` deploys the site from `main`. | [API Reference](API-Reference) |
 
-## Later
+## Known limits
 
-- RSA certificates and RSA-PSS signatures in the TLS server.
-- Post-quantum key exchange (`X25519MLKEM768`) in the TLS client and server.
-- A regular expression engine for the `pattern` keyword.
-- A Unix socket transport with the stdio framing.
-- Other extensions of the specification.
-- A requirement matrix that maps every normative sentence of the specification to a test.
-- A GitHub Pages deployment of the API documentation.
+These limits are not on the roadmap. Each page tells the reason.
+
+- The regular expression engine rejects backreferences, lookaround and most Unicode property escapes. See [JSON Schema Support](JSON-Schema-Support).
+- The JSON Schema validator does not fetch remote schemas. See [JSON Schema Support](JSON-Schema-Support).
+- The SDK does not provide DPoP or workload identity federation. The official extensions page does not list them. See [Conformance](Conformance).
+- The Unix socket server does not check the credentials of the peer. The file mode and the directory control access. See [Transport Unix Socket](Transport-Unix-Socket).
