@@ -17,6 +17,10 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 
 The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for every scenario that creates a task. The suite does not score these scenarios. See [Tasks Extension](Tasks-Extension).
 
+## Interoperability of the gRPC binding
+
+The official suite has no gRPC scenarios. The CI job `grpc-interop` starts the fixture server with `--grpc-port` and calls it from two foreign clients. A Node script on the built-in `http2` module (`.github/interop/h2_peer.mjs`) checks discovery, `tools/list`, the error trailers and a listen stream. Then `curl` with HTTP/2 prior knowledge sends one raw call.
+
 ## Steps: run the suite
 
 1. Build the fixtures: `zig build conformance-server conformance-client`.
