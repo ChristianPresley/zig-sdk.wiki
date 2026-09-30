@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 
@@ -12,8 +12,10 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | --- | --- | --- |
 | HTTP bind address | `127.0.0.1` | A local server is not reachable from the network without an explicit address. |
 | `Origin` and `Host` checks | Loopback only | Protection against DNS rebinding<sup>[3](#ref-3)</sup>. |
-| Request state | Sealed with AES-256-GCM, 600 s lifetime | The client can change `requestState`. |
+| Request state | Sealed with AES-256-GCM, 600 s lifetime, bound to the principal | The client can change `requestState`, and another user can replay it. |
 | Cache hints | `ttlMs: 0`, `cacheScope: private` | The client caches nothing across users without an explicit choice. |
+| Client cache | Off. Private results stay with one credential. | A cached result of one user never goes to another user. |
+| Request timeout | 60 s, at most 600 s, not extended by progress | A server that never answers cannot block the client for all time. |
 | Body and line limits | 4 MiB per HTTP body, 16 MiB per stdio line | Bounded memory per request. |
 | Schema validation | Every tool call, no network `$ref` | A schema cannot make the server fetch a URL. |
 | TLS | TLS 1.3 only, no resumption, no early data | The smallest safe protocol surface. |
@@ -30,9 +32,16 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Verify `Mcp-*` headers against the body, answer `-32020` | `transport/envelope.zig` | `verify headers against body`, conformance `http-header-validation` |
 | Decode the base64 sentinel with a strict alphabet and padding | `transport/envelope.zig` | `sentinel encoding`, conformance `http-custom-header-server-validation` |
 | Answer `-32022` for an unsupported version | `server/Server.zig` | conformance `server-stateless` |
-| Close of the HTTP stream cancels the request | `transport/http.zig` | `http client: ... a timeout cancels the request` |
+| Reject control characters, bytes that are not ASCII and unsafe integers in mirrored headers, answer `-32020` | `transport/envelope.zig` | `streamable http server rejects invalid characters and unsafe integers in mirrored headers` |
+| Close of the HTTP stream cancels the request, also when the handler writes nothing | `transport/http.zig` | `http client: ... a timeout cancels the request`, `streamable http server cancels a handler that only polls when the client disconnects` |
+| A server sends nothing for a request that the client canceled | `transport/stdio.zig`, `transport/http.zig` | `stdio server writes nothing for a cancelled request whose handler ignores the cancellation` |
+| A client cancellation with any reason text never looks like a server shutdown | `transport/Transport.zig`, `server/Server.zig` | `only the first cancellation counts, and only shutdown marks the server as the origin`, `stdio server takes a client cancellation with the reason server shutdown as a client cancellation` |
+| Valid JSON that is not a message gets `-32600` and never makes the server read freed memory | `transport/stdio.zig` | `stdio server answers valid JSON that is not a message with Invalid Request and the id`, `unix socket server answers valid JSON that is not a message with the recovered id` |
+| A notification with an `error` member in its data never ends a request | `transport/router.zig` | `only top-level keys make a frame a response` |
 | Only MCP on standard output | `transport/stdio.zig` | `stdio client drives the example server process` |
 | A client excludes tools with invalid header annotations | `transport/http_client.zig` | conformance `http-invalid-tool-headers` |
+| A header annotation is valid only on a property that a chain of `properties` keywords reaches | `transport/envelope.zig`, `transport/tool_headers.zig` | `x-mcp-header annotations must be reachable through a chain of properties keywords`, `the client removes tools with unreachable x-mcp-header annotations, logs them and mirrors nested values` |
+| A Unix socket path never overflows the `sockaddr_un` of the target | `transport/unix.zig` | `a socket path longer than sockaddr_un gives NameTooLong` |
 | The Unix socket file has the mode `0600` on POSIX | `transport/unix.zig` | `unix socket file has mode 0600 on POSIX` |
 | The Unix socket server never replaces a file that is not a socket or the socket of a live server | `transport/unix.zig` | `unix socket server refuses a path that is not a socket`, `unix socket server refuses a live socket, replaces a stale one and removes its own` |
 | A closed Unix socket connection cancels only its own requests | `transport/unix.zig`, `transport/stdio.zig` | `unix socket server cancels the requests of a closed connection` |
@@ -44,12 +53,16 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Missing `_meta` fields answer `-32602` | `server/Server.zig` | `discover and ladder errors` |
 | A missing client capability answers `-32021` | `server/Server.zig` | `tools list and call` |
 | The server treats `requestState` as attacker-controlled | `server/request_state.zig` | `multi round-trip request with sealed state`, conformance `input-required-result-tampered-state` |
+| Only the principal of the request that sealed `requestState` can open it | `server/request_state.zig`, `server/Server.zig` | `sealed state is bound to the principal`, `resource server: sealed request state opens only for the principal that it was sealed for` |
+| A URL elicitation has a valid absolute URL | `server/mrtr.zig`, `client/Client.zig` | `URL elicitation needs a valid absolute URL on the server and on the client` |
+| `includeContext` other than `none` needs the capability `sampling.context` | `server/Server.zig` | `server uses includeContext values only when the client declared sampling.context` |
+| Completion for an unknown prompt or resource template answers `-32602` | `server/Server.zig` | `completion rejects an unknown prompt or resource template with invalid params` |
 | The server requests only declared input kinds | `server/mrtr.zig` | conformance `input-required-result-capability-check` |
 | The server validates tool arguments | `schema/validator.zig` | `tool schemas validate arguments and structured output` |
 | Structured output matches the output schema | `server/Server.zig` | the same test |
 | Not found resources answer `-32602` with the URI | `server/Server.zig` | conformance `sep-2164-resource-not-found` |
 | Completion values are limited to 100 | `server/Server.zig` | `resources, templates, prompts, completion` |
-| Progress notifications are rate limited | `server/RequestContext.zig` | `Limits.max_progress_rate_per_s` |
+| Progress notifications are rate limited per second, on the server and on the client | `server/RequestContext.zig`, `client/Client.zig`, `util/rate_limit.zig` | `progress notifications of one request are rate limited per second`, `client drops the progress notifications of a request over the rate limit` |
 | A regular expression cannot cause catastrophic run time: the match time is linear in the input length | `schema/regex.zig` | `pathological patterns run in linear time`, `limits` |
 | A plain client does not see or call the tools that only a view can call | `server/Server.zig`, `server/apps.zig` | `apps: a client without the extension gets plain tools` |
 
@@ -57,12 +70,16 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 | Requirement | Module | Test |
 | --- | --- | --- |
-| The resource server validates every token with its audience | `auth/jwt.zig`, `auth/resource_server.zig` | `hs256 round trip and claims`, `challenges and decisions` |
+| The resource server validates every token with its audience. The comparison ignores only the case of the scheme and the host. | `auth/jwt.zig`, `auth/common.zig`, `auth/resource_server.zig` | `hs256 round trip and claims`, `challenges and decisions`, `canonical URI comparison` |
+| A broader scope satisfies a narrower scope only through the configured hierarchy | `auth/resource_server.zig` | `scope hierarchy` |
 | The server never passes tokens through | `transport/http.zig` | `resource server: metadata, challenges and the principal` |
 | Challenges carry `resource_metadata` and `scope` | `auth/resource_server.zig` | the same tests |
 | PKCE S256, refusal without it | `auth/oauth_client.zig` | conformance `auth/*` |
 | `iss` compared without normalization | `auth/oauth_client.zig` | conformance `auth/iss-normalized` |
-| Credentials bound to one issuer | `auth/oauth_client.zig` | conformance `auth/authorization-server-migration` |
+| Credentials bound to one issuer | `auth/oauth_client.zig` | conformance `auth/authorization-server-migration`, `client registers again and keeps no credentials of the old authorization server after a change` |
+| Pre-registered credentials go only to the authorization server of their issuer | `auth/oauth_client.zig` | `client uses the pre-registered credentials of each issuer and fails for an unknown issuer`, `client binds pre-registered credentials without an issuer to the first authorization server` |
+| The client refuses `http` metadata, registration, authorization and token endpoints | `auth/common.zig`, `auth/oauth_client.zig` | `client refuses plain http metadata, registration, authorization and token endpoints by default` |
+| The redirect URI is `https` or a loopback `http` URI, and the client ID metadata document URL is `https` with a path | `auth/common.zig`, `auth/oauth_client.zig` | `client refuses a redirect URI that is not https or a loopback URI`, `client refuses a metadata document URL without https or without a path` |
 | A bounded number of step-up attempts | `auth/oauth_client.zig` | conformance `auth/scope-retry-limit` |
 | The `resource` of the metadata must cover the server URL | `auth/oauth_client.zig` | conformance `auth/resource-mismatch` |
 | The SDK never opens authorization URLs | `auth/oauth_client.zig` | design: the `callback` mode gives the URL to the application |
@@ -94,6 +111,11 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The size, the dimensions and the time of an icon fetch have limits | `client/icons.zig` | `icon fetch timeout`, `Client.fetchIcon: policy, limits and the decoder hook` |
 | The client verifies each skill file against the size and the digest of the skill entry | `protocol/skills.zig`, `client/Client.zig` | `entry validation and verification`, `skills: the client lists, gets, reads and verifies` |
 | The frontmatter parser refuses YAML that other parsers can read differently | `protocol/skills.zig` | `frontmatter: unsupported and invalid YAML fails closed` |
+| The client validates a form answer against `requestedSchema` | `client/Client.zig` | `client validates the form answer against the requested schema` |
+| The client refuses sampling messages that break the tool result rules | `protocol/types.zig`, `client/Client.zig` | `sampling message tool rules`, `sampling messages with tool results hold only tool results on the server and on the client` |
+| The client cache serves a private result only for the credential that got it | `client/cache.zig`, `client/Client.zig` | `private entries belong to one authorization context`, `client keeps private cache entries apart by authorization context` |
+| The client mirrors only integers in the safe range of JavaScript | `transport/envelope.zig`, `transport/tool_headers.zig` | `the client mirrors only integers in the safe range of JavaScript` |
+| Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
 
 ## Not covered yet
 

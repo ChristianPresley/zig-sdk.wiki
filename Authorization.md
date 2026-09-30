@@ -4,7 +4,7 @@
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release.
 
 ## Use the client
 
@@ -19,9 +19,28 @@ const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth = &
 
 `registration` is one of:
 
-- `pre_registered`: a client id and an optional secret from the authorization server.
-- `client_metadata_url`: a client ID metadata document<sup>[4](#ref-4)</sup>. The client uses it when the server advertises support, else it registers dynamically.
-- `dynamic`: dynamic client registration only<sup>[5](#ref-5)</sup>.
+- `pre_registered`: a list of `OAuthClient.Credentials`. Each entry has the `issuer` of the authorization server, a `client_id` and an optional `client_secret`. See [Pre-registered credentials](#pre-registered-credentials).
+- `client_metadata_url`: a client ID metadata document<sup>[4](#ref-4)</sup>. The client uses it when the server advertises support, else it registers dynamically. The URL must use `https` and have a path other than `/`. It must not have user information, a fragment, or a `.` or `..` segment. Another URL gives `error.InvalidClientMetadataUrl`.
+- `dynamic`: dynamic client registration only<sup>[5](#ref-5)</sup>. The registration sends `application_type` from the option of the same name. The default is `native`. Set `.web` for a browser application that a remote host serves.
+
+The `redirect_uri` option must use `https`, or `http` with a loopback host: `localhost`, an address in `127.0.0.0/8` or `[::1]`. Another URI gives `error.InvalidRedirectUri` on the first challenge. The default is `http://127.0.0.1:41893/callback`.
+
+The client refuses `http` metadata, registration, authorization and token endpoints with `error.InsecureEndpoint`. The option `allow_http` accepts them. Use it for tests only.
+
+When an authorization server rejects a registration or a token request, `lastFailure(arena)` gives the details. They are the step, the HTTP status, the `error` code and the `error_description` of the response. The client also logs a warning. The description is text from the server.
+
+### Pre-registered credentials
+
+```zig
+var oauth: mcp.auth.OAuthClient = .init(io, gpa, .{
+    .registration = .{ .pre_registered = &.{
+        .{ .issuer = "https://as.example", .client_id = "my-client", .client_secret = secret },
+    } },
+    .authorize = .{ .callback = .{ .open = openInBrowser } },
+});
+```
+
+The client uses the entry with the issuer of the authorization server. It never sends an entry to another authorization server<sup>[6](#ref-6)</sup>. An entry without `issuer` binds to the first authorization server that the client uses. We recommend that you set `issuer`. When no entry is for the issuer, the flow stops with `error.IssuerNotRegistered`.
 
 `authorize` is one of:
 
@@ -33,9 +52,9 @@ The transport option `auth_provider` takes a `mcp.auth.Provider`. It has priorit
 ## What the client does on a challenge
 
 1. It parses the `WWW-Authenticate` header for `resource_metadata`, `scope` and `error`.
-2. It fetches the protected resource metadata from the header URL, else from the path-inserted well-known location, else from the root. The `resource` must be the server URL or a parent of it, else the flow stops.
+2. It fetches the protected resource metadata from the header URL, else from the path-inserted well-known location, else from the root. The `resource` must be the server URL or a parent of it, else the flow stops. The comparison ignores the case of the scheme and the host.
 3. It fetches the authorization server metadata in the order the specification gives for issuers with and without a path. The `issuer` must equal the URL of the query, else the flow stops.
-4. It registers once per issuer. A new issuer in the metadata discards every credential of the old one<sup>[6](#ref-6)</sup>.
+4. It registers once per issuer. A new issuer in the metadata discards the registration and the tokens of the old one<sup>[6](#ref-6)</sup>.
 5. It selects the scope: the challenge, else `scopes_supported` of the resource, else none. On a `403` it unites the scopes it holds with the challenged scope. It adds `offline_access` when the authorization server lists it.
 6. It sends the authorization request with PKCE S256<sup>[7](#ref-7)</sup>, `state` and the `resource` indicator<sup>[8](#ref-8)</sup>. It refuses a server that does not list `S256`.
 7. It validates `state` and `iss`<sup>[9](#ref-9)</sup>. The `iss` comparison is a string comparison without normalization. When the server advertised `iss`, a missing `iss` is an error.
@@ -69,11 +88,30 @@ With the `auth` option the HTTP server does this:
 - A request with a token that is not a bearer token gets `400` with `error="invalid_request"`.
 - A token that does not verify gets `401` with `error="invalid_token"`.
 - A token without a required scope gets `403` with `error="insufficient_scope"` and the full scope list.
-- A valid token puts a principal into the request context. A handler reads it with `ctx.principal()`.
+- A valid token puts a principal into the request context. A handler reads it with `ctx.principal()`. The principal has the issuer, the subject, the client id and the scopes of the token.
 
-The server checks the token before it reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
+The gRPC server has the same `auth` option, and `ctx.principal()` works there too. The server checks the token before it reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
 
-`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, ES384, EdDSA, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. When the options set `issuer` and `audience`, it requires them. `mcp.auth.jwt.parseJwks` reads the keys from a JWK set, see [Validate an ID-JAG](#validate-an-id-jag). `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+The server binds sealed `requestState` to the principal: the issuer, the subject and the client id. When another principal sends the state back, the request gets `-32602` with the reason `invalid_request_state`. Thus one user cannot continue the multi round-trip request of another user.
+
+`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, ES384, EdDSA, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. When the options set `issuer` and `audience`, it requires them. The `audience` comparison ignores the case of the scheme and the host, but not the case of the path. `mcp.auth.jwt.parseJwks` reads the keys from a JWK set, see [Validate an ID-JAG](#validate-an-id-jag). `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+
+### Scope hierarchies
+
+`ResourceServer.scope_hierarchy` names broader scopes and the narrower scopes that they imply. A token with a broader scope satisfies a need for each scope that the scope implies, also through more than one rule. The required scopes of the server use the hierarchy.
+
+```zig
+const rs: mcp.auth.ResourceServer = .{
+    // ... the fields of the example above ...
+    .required_scopes = &.{"mcp:read"},
+    .scope_hierarchy = &.{
+        .{ .scope = "mcp:admin", .implies = &.{"mcp:write"} },
+        .{ .scope = "mcp:write", .implies = &.{"mcp:read"} },
+    },
+};
+```
+
+A handler checks the scope of one operation with `rs.hasScope(principal, "mcp:write")`. `mcp.auth.resource_server.scopeSatisfied(hierarchy, held, needed)` gives the same rule without a resource server.
 
 ## Authorization extensions
 
