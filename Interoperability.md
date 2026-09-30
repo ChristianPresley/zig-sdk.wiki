@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-This page lists the foreign programs the SDK is tested against, and where each test runs. Every foreign program is either the official conformance suite or a tool that is already installed on the GitHub runners. The repository has no third-party code.
+This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is either the official conformance suite or a tool that the GitHub runners already have. The repository has no third-party code.
 
 **Applies to:** zig-sdk 0.1.0.
 
@@ -32,4 +32,5 @@ This page lists the foreign programs the SDK is tested against, and where each t
 
 - No test against a gRPC implementation with a dynamic HPACK table on the peer side. The SDK decoder supports it. The encoder never uses it.
 - No test against a TLS peer with RSA certificates. The SDK client verifies RSA chains, but the fixtures are ECDSA and Ed25519.
-- The `curl` on macOS runners has no TLS 1.3, so its HTTPS test is skipped there.
+- The `curl` on macOS runners has no TLS 1.3, so the HTTPS test with `curl` does not run there.
+- The official conformance suite has no stdio server mode. The stdio tests of the SDK start the `stdio_server` example as a child process and use the SDK client.

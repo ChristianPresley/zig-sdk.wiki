@@ -20,7 +20,7 @@ zig-sdk uses semantic versioning with a major version of zero. Each release supp
 2. Update `src/mcp/protocol/version.zig`.
 3. Update the protocol types until `zig build test census` passes.
 4. Update the conformance harness pin in `conformance/README.md`.
-5. Record the removed behaviour in `CHANGELOG.md` under "Removed".
+5. Record the removed behavior in `CHANGELOG.md` under "Removed".
 6. Make a minor release.
 
 ## Consumers
@@ -29,4 +29,4 @@ Pin a tag with `zig fetch --save-exact`. The `--save` form rewrites the referenc
 
 ## References
 
-1. <a name="ref-1"></a> [MCP-VERSIONING](Bibliography#mcp-versioning): The current protocol version and how revisions are negotiated.
+1. <a name="ref-1"></a> [MCP-VERSIONING](Bibliography#mcp-versioning): The current protocol version and the negotiation of revisions.

@@ -55,7 +55,7 @@ A tool can also collect input first and start the task afterwards. Round one ret
 | `input_required` | The handler waits for answers to its input requests. |
 | `completed` | The handler returned a tool result. A tool error (`isError`) is also `completed`. |
 | `failed` | The handler returned a protocol error with `ctx.setError`. The `error` object is in the task. |
-| `cancelled` | The client cancelled the task. |
+| `cancelled` | The client canceled the task. |
 
 The task stays in the store for `ttl_ms` milliseconds after its creation. The server never removes a task before that time.
 
@@ -64,9 +64,9 @@ The task stays in the store for `ttl_ms` milliseconds after its creation. The se
 | Method | Result |
 | --- | --- |
 | `tools/call` on a task tool | `CreateTaskResult`: `resultType` is `task`, plus `taskId`, `status`, `createdAt`, `lastUpdatedAt`, `ttlMs` and `pollIntervalMs`. |
-| `tasks/get` | The task with its status. A completed task has the tool result under `result`. A failed task has the error under `error`. A waiting task has its `inputRequests`. |
-| `tasks/update` | An empty result. The answers in `inputResponses` are merged into the task. The task continues when no request is open. |
-| `tasks/cancel` | An empty result. The call on a finished task is also accepted. |
+| `tasks/get` | The task with its status. A completed task has the tool result under `result`. A failed task has the error under `error`. A task that waits for input has its `inputRequests`. |
+| `tasks/update` | An empty result. The server merges the answers in `inputResponses` into the task. The task continues when no request is open. |
+| `tasks/cancel` | An empty result. The server also accepts the call on a finished task. |
 
 All three task methods need the extension in `_meta.clientCapabilities.extensions`. Without it the server answers with error `-32021`. An unknown `taskId` gives error `-32602`. The methods `tasks/list` and `tasks/result` do not exist in this revision of the extension and give error `-32601`.
 
@@ -84,7 +84,7 @@ The client declares the extension in `capabilities.extensions`. Then `callTool` 
 | `poll_interval_ms` | 1000 | The poll interval the server advises. |
 | `max_tasks` | 1024 | The number of tasks kept at the same time. A new task above the limit gives error `-32603`. |
 
-Each task has its own arena. The request parameters are copied into it. The task store is in memory. A server restart removes all tasks.
+Each task has its own arena. The server copies the request parameters into it. The task store is in memory. A server restart removes all tasks.
 
 ## Conformance
 

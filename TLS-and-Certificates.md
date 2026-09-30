@@ -14,11 +14,11 @@ The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primit
 | Cipher suites | `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256`. |
 | Key exchange | X25519, secp256r1, secp384r1. |
 | Certificate keys | ECDSA P-256, ECDSA P-384, Ed25519. |
-| Key formats | PKCS#8 and SEC1 in PEM. RSA keys are rejected. |
+| Key formats | PKCS#8 and SEC1 in PEM. The server rejects RSA keys. |
 | Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode. |
 | Client certificates | Optional or required on the server. The client presents a chain when the server asks. |
 | Certificate signatures the client verifies | ECDSA P-256 and P-384, Ed25519, RSA PKCS#1 v1.5 and RSA-PSS in the chain. The `CertificateVerify` signature can be ECDSA, Ed25519 or RSA-PSS. |
-| Not in this version | Session tickets, pre-shared keys, early data, post-quantum key exchange, RSA server keys. |
+| Not in this version | TLS resumption tickets, pre-shared keys, early data, post-quantum key exchange, RSA server keys. |
 
 ## Steps: serve HTTPS
 
@@ -77,7 +77,7 @@ var conn = try mcp.tls.connect(&reader.interface, &writer.interface, .{
 defer conn.deinit();
 ```
 
-The client checks the host name against the leaf certificate. An IP address literal is checked against the `iPAddress` names and is not sent as server name. The chain walk requires each issuer to be a certificate authority (basic constraints and key usage), and it obeys path length constraints. Every failure ends the handshake with the matching alert: `bad_certificate`, `unknown_ca` or `certificate_expired`.
+The client checks the host name against the leaf certificate. The client checks an IP address literal against the `iPAddress` names and does not send it as server name. The chain walk requires each issuer to be a certificate authority (basic constraints and key usage), and it obeys path length constraints. Every failure ends the handshake with the matching alert: `bad_certificate`, `unknown_ca` or `certificate_expired`.
 
 The Streamable HTTP client uses this client for `https` URLs. `HttpClient.Options.tls` carries the trust policy and an optional client identity. Without it the client loads the system trust store. See [Client Guide](Client-Guide).
 
@@ -100,7 +100,7 @@ The Streamable HTTP client uses this client for `https` URLs. `HttpClient.Option
 
 - Loopback tests run the server against the standard library client for every key type and cipher suite.
 - Loopback tests run the SDK client against the SDK server. They cover every key type, every cipher suite and a HelloRetryRequest. They also cover chain validation by name and by address, host mismatch, untrusted chains and client certificates in every mode.
-- The key schedule is tested against the vectors of RFC 8448<sup>[3](#ref-3)</sup>.
+- The tests check the key schedule against the vectors of RFC 8448<sup>[3](#ref-3)</sup>.
 - Interop tests run `openssl s_client` (chain verification, ALPN, a HelloRetryRequest with `X448:P-384`), `openssl s_server` against the SDK client, and `curl` when the tools are installed.
 - The MCP client runs over HTTPS with the CA set, a pinned leaf and a client certificate.
 

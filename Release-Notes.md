@@ -1,0 +1,68 @@
+# Release Notes
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+
+This page tells you what each release of zig-sdk contains. The source is the file `CHANGELOG.md` of the repository<sup>[1](#ref-1)</sup>. Each GitHub release has the same section of the changelog<sup>[2](#ref-2)</sup>. The [Versioning](Versioning) page tells you how the version numbers change.
+
+**Applies to:** zig-sdk 0.1.0.
+
+## 0.1.0 (2026-09-30)
+
+The first release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0.
+
+### Protocol and server
+
+- Protocol types for revision 2026-07-28, and the JSON-RPC envelope with its parser and writers.
+- The server engine: tools, resources, resource templates, prompts, completion, pagination, multi round-trip requests and subscriptions. See [Server Guide](Server-Guide) and [Resource Templates](Resource-Templates).
+- The SDK derives the JSON Schema of a tool from a Zig type at compile time.
+- A JSON Schema 2020-12 validator for a subset of the keywords. The server checks tool arguments against the input schema and structured output against the output schema. See [JSON Schema Support](JSON-Schema-Support).
+
+### Transports
+
+- The stdio transport for servers and clients. The client manages the server process with process groups on POSIX and a job object on Windows. It stops the server with `SIGTERM` and then `SIGKILL`, and it can start the server again with `max_restarts`. See [Transport stdio](Transport-stdio).
+- The Streamable HTTP transport for servers and clients, with SSE responses and header mirroring. The client runs on an HTTP/1.1 connection of the SDK. See [Transport Streamable HTTP](Transport-Streamable-HTTP).
+- The gRPC transport in the module `mcp_grpc`: a JSON-RPC tunnel over HTTP/2 with its own protobuf format, HPACK, HTTP/2 connection and gRPC layers. Metadata mirrors the HTTP headers. An error before the first message travels in the trailers. See [Transport gRPC](Transport-gRPC).
+- An in-memory link for tests.
+
+### TLS
+
+- A TLS 1.3 server in the SDK with ECDSA P-256, P-384 and Ed25519 certificates. It supports the key exchange groups X25519, P-256 and P-384, HelloRetryRequest, ALPN and server name indication. The HTTP transport serves HTTPS with the `tls` option.
+- A TLS 1.3 client in the SDK. It verifies the chain against a CA set, the std bundle, a pinned leaf or a self-signed policy. It checks the host name or the IP address, the CA constraints and ALPN, and it can send a client certificate. The server can ask for client certificates.
+- A precheck rejects malformed peer certificates before the std parser reads them. The first fuzz run found that the std parser reads out of bounds on a certificate that is too short.
+
+See [TLS and Certificates](TLS-and-Certificates).
+
+### Client
+
+- `mcp.Client` with typed requests, progress and log callbacks, and the multi round-trip driver with application hooks.
+- A result cache: `Client.Options.cache` and `RequestOptions.cache_mode`. The client uses a result with a positive `ttlMs` again until it expires, until a list-changed notification arrives, or until `invalidateCache` runs.
+- The client sends a request again when it lost the stream before a response byte: `RequestOptions.retry` with `auto`, `never` or `force`, up to `limits.max_lost_stream_retries`.
+
+See [Client Guide](Client-Guide).
+
+### Authorization
+
+- An OAuth 2.1 client. It discovers the protected resource metadata and the authorization server metadata, and it has three registration methods. It uses PKCE S256, `resource` indicators and `iss` validation. It selects the scope with step-up limits and keeps credentials per issuer. The HTTP client transport answers `401` and `403` challenges with it.
+- Helpers for resource servers: the protected resource metadata, bearer token checks with `WWW-Authenticate` challenges, and JWT verification with HS256, ES256, RS256 and PS256. The request context has the principal. The HTTP server uses them with the `auth` option.
+
+See [Authorization](Authorization).
+
+### Tasks extension
+
+- Servers: the `tasks` option, `task_support` for each tool, the `.start_task` outcome, `tasks/get`, `tasks/update` and `tasks/cancel`, input requests inside a task, cancellation and the `-32021` gate.
+- Clients: `callTool` waits for a task and answers its input requests with the hooks. `callToolOrTask`, `getTask`, `updateTask`, `cancelTask` and `awaitTask` give full control. The HTTP client mirrors the task id into `Mcp-Name`.
+
+See [Tasks Extension](Tasks-Extension).
+
+### Tools, tests and CI
+
+- The build steps `test`, `fmt`, `examples`, `docs`, `lint-docs`, `census`, `commit-policy`, `conformance-server`, `conformance-client`, `gen-bibliography`, `gen-dictionary`, `bench`, `check-version` and `changelog-section`.
+- A conformance fixture server and a CI job that runs the official conformance suite. The fixture server also serves gRPC. The CI job `grpc-interop` calls it from a Node `http2` peer and from `curl`. See [Conformance](Conformance) and [Interoperability](Interoperability).
+- Benchmarks for the request dispatch, HPACK decoding and the TLS handshake, with a baseline and a nightly smoke run.
+- Fuzz targets for every parser. The nightly workflow runs them.
+- CI with its own Zig installation step, a consumer build through `b.dependency`, a nightly workflow and a release workflow. The release workflow verifies the signed tag and publishes the section of the changelog.
+
+## References
+
+1. <a name="ref-1"></a> [KEEPACHANGELOG](Bibliography#keepachangelog): "Keep a Changelog" 1.1.0.
+2. <a name="ref-2"></a> [GH-RELEASE-NOTES](Bibliography#gh-release-notes): Release notes on GitHub.

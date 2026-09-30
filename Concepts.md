@@ -23,7 +23,7 @@ A request without these fields gets the error `-32602`. A request with a revisio
 
 ## Results
 
-Every result carries `resultType`. The value `complete` means the request is done. The value `input_required` means the server needs input from the client before it can complete the request. The SDK treats a result without `resultType` as `complete`, and it counts this as a violation in the diagnostics.
+Every result carries `resultType`. The value `complete` means that the request is complete. The value `input_required` means the server needs input from the client before it can complete the request. The SDK treats a result without `resultType` as `complete`, and it counts this as a violation in the diagnostics.
 
 ## Multi round-trip requests
 
@@ -41,7 +41,7 @@ The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<
 
 ## Transports
 
-A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. A gRPC binding is planned as a custom transport<sup>[8](#ref-8)</sup>. See [Transports](Transports).
+A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. The SDK also has a gRPC binding as a custom transport<sup>[8](#ref-8)</sup>. See [Transports](Transports).
 
 ## References
 
@@ -52,4 +52,4 @@ A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. 
 5. <a name="ref-5"></a> [MCP-MRTR-2026-07-28](Bibliography#mcp-mrtr-2026-07-28): Multi round-trip requests.
 6. <a name="ref-6"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions.
 7. <a name="ref-7"></a> [MCP-CACHING-2026-07-28](Bibliography#mcp-caching-2026-07-28): Caching.
-8. <a name="ref-8"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, including custom transports.
+8. <a name="ref-8"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, and the rules for custom transports.

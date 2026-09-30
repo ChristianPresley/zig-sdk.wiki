@@ -30,10 +30,12 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Getting Started](Getting-Started) tells you how to add the SDK to a Zig project and run the first server.
 - [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
-- [Transports](Transports) describes stdio, Streamable HTTP, HTTPS and the gRPC binding.
+- [Transports](Transports) compares stdio, Streamable HTTP, HTTPS and the gRPC binding. [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP) and [Transport gRPC](Transport-gRPC) describe each one.
+- [Resource Templates](Resource-Templates) describes the URI templates of resources.
+- [Deploy Reverse Proxy](Deploy-Reverse-Proxy) tells you how to put the HTTP server behind nginx or Caddy.
 - [Conformance](Conformance) shows the results of the official conformance suite.
 - [Threat Model](Threat-Model) maps the security requirements to modules and tests.
-- [Roadmap](Roadmap) lists the milestones.
+- [Roadmap](Roadmap) lists the milestones. [Release Notes](Release-Notes) lists the changes of each release.
 
 ## How the wiki is written
 

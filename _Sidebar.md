@@ -6,10 +6,14 @@
 - [Server Guide](Server-Guide)
 - [Client Guide](Client-Guide)
 - [Transports](Transports)
+- [Transport stdio](Transport-stdio)
+- [Transport Streamable HTTP](Transport-Streamable-HTTP)
 - [Transport gRPC](Transport-gRPC)
 - [TLS and Certificates](TLS-and-Certificates)
+- [Deploy Reverse Proxy](Deploy-Reverse-Proxy)
 - [Authorization](Authorization)
 - [JSON Schema Support](JSON-Schema-Support)
+- [Resource Templates](Resource-Templates)
 - [Tasks Extension](Tasks-Extension)
 - [Conformance](Conformance)
 - [Examples](Examples)
@@ -18,11 +22,12 @@
 - [Limits and Security](Limits-and-Security)
 - [Deprecated Features](Deprecated-Features)
 - [Roadmap](Roadmap)
+- [Release Notes](Release-Notes)
 - [Versioning](Versioning)
 - [Contributing](Contributing)
 - [FAQ](FAQ)
 
-**Writing**
+**Style and words**
 
 - [Style Guide (STE)](Style-Guide-STE)
 - [Dictionary](Dictionary)

@@ -64,9 +64,9 @@ A read of an unknown resource answers `-32602` with the URI in the error data<su
 
 Every handler receives `*mcp.RequestContext`. It gives you:
 
-- `arena`: memory that lives until the response is sent.
+- `arena`: memory that lives until the server sends the response.
 - `io` and `gpa`.
-- `checkCancel()`: returns `error.Canceled` when the client cancelled the request.
+- `checkCancel()`: returns `error.Canceled` when the client canceled the request.
 - `progress(value, total, message)`: sends a progress notification when the request has a progress token.
 - `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`.
 - `hasClientCapability(path)` and `requireClientCapability(path)`.
@@ -93,7 +93,7 @@ The server only sends input kinds that `options.mrtr` allows and that the client
 
 ## Subscriptions
 
-The server answers `subscriptions/listen` with an acknowledgement first, then with events. It honours the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server shuts down, the stream ends with a result and, on stdio, a cancellation notification.
+The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, the stream ends with a result and, on stdio, a cancellation notification.
 
 ## Errors
 
@@ -112,7 +112,7 @@ The SDK never sends `-32002` or `-32042`. Those codes belong to older revisions<
 
 ## Limits
 
-`Limits.zig` has every size, count and duration with a documented overflow behaviour. Some examples:
+`Limits.zig` has every size, count and duration with a documented overflow behavior. Some examples:
 
 - A stdio line is at most 16 MiB.
 - An HTTP body is at most 4 MiB.

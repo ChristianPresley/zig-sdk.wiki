@@ -14,7 +14,7 @@ The proto package is `mcp.zig.transport.v1`. The service `Mcp` has one method:
 rpc Call(JsonRpcMessage) returns (stream JsonRpcMessage);
 ```
 
-`JsonRpcMessage` has one field, `bytes jsonrpc = 1`, with one JSON-RPC message as UTF-8 text. The fields 2 to 15 are reserved. The path of the method is `/mcp.zig.transport.v1.Mcp/Call`.
+`JsonRpcMessage` has one field, `bytes jsonrpc = 1`, with one JSON-RPC message as UTF-8 text. The fields 2 to 15 have the reserved status. The path of the method is `/mcp.zig.transport.v1.Mcp/Call`.
 
 The content type is `application/grpc+proto`. A server accepts every `application/grpc` content type. Only the identity encoding is used. A call with another `grpc-encoding` ends with `UNIMPLEMENTED`<sup>[2](#ref-2)</sup>.
 
@@ -22,7 +22,7 @@ The content type is `application/grpc+proto`. A server accepts every `applicatio
 
 - One `Call` carries one JSON-RPC request. The client sends the message and ends its side of the stream.
 - The response stream carries zero or more notifications related to the request, for example `notifications/progress`, then exactly one response, then the trailers with `grpc-status: 0`.
-- `subscriptions/listen` is one long-lived call. The acknowledgement and every event are messages on the stream. The server ends the stream with the result and `grpc-status: 0`. The client ends it with `RST_STREAM(CANCEL)`.
+- `subscriptions/listen` is one long-lived call. The acknowledgment and every event are messages on the stream. The server ends the stream with the result and `grpc-status: 0`. The client ends it with `RST_STREAM(CANCEL)`.
 - A multi round-trip request (`input_required`) is a new call with the answers, as on the other transports.
 - Cancellation by the client is `RST_STREAM(CANCEL)`. The server cancels the request handler when it sees the reset.
 - A notification from the client is a call the server answers with an empty stream and `grpc-status: 0`. Servers do not send requests.
@@ -44,21 +44,21 @@ The server verifies the metadata against the body with the same rules as the HTT
 
 ## Errors
 
-A JSON-RPC error that ends a call before any message travels in headers-only trailers:
+A JSON-RPC error that ends a call before any message travels in headers-only trailers<sup>[6](#ref-6)</sup>:
 
 | Trailer | Value |
 | --- | --- |
-| `grpc-status` | `INVALID_ARGUMENT` for `-32700`, `-32600`, `-32602`, `-32020`, `-32021` and `-32022`; `UNIMPLEMENTED` for `-32601`. |
+| `grpc-status` | `INVALID_ARGUMENT` for `-32700`, `-32600`, `-32602`, `-32020`, `-32021` and `-32022`. `UNIMPLEMENTED` for `-32601`. |
 | `grpc-message` | The error message, percent-encoded. |
 | `mcp-error-code` | The JSON-RPC error code in decimal. |
 | `mcp-error-bin` | The JSON-RPC error response, base64. |
 
-The client delivers the decoded error response to the application, so the application sees the same `error.Rpc` as on the other transports. An error inside a running request is an ordinary JSON-RPC error response message, followed by `grpc-status: 0`.
+The client delivers the decoded error response to the application, so the application sees the same `error.Rpc` as on the other transports. An error inside a request that runs is an ordinary JSON-RPC error response message, followed by `grpc-status: 0`.
 
 Other cases:
 
 - An unknown path ends with `UNIMPLEMENTED`.
-- A request that is not a POST gets HTTP status 405. A request without a gRPC content type gets 415.
+- A request that is not a `POST` gets HTTP status 405. A request without a gRPC content type gets 415.
 - A message larger than `max_message_bytes` ends with `RESOURCE_EXHAUSTED`.
 - A missing or invalid bearer token ends with `UNAUTHENTICATED` or `PERMISSION_DENIED` and a `www-authenticate` trailer.
 
@@ -66,9 +66,9 @@ Other cases:
 
 - The client connects with cleartext HTTP/2 and prior knowledge, or with TLS and ALPN `h2`. The server refuses a TLS client that negotiated another protocol.
 - The client sends `SETTINGS_ENABLE_PUSH = 0`. A `PUSH_PROMISE` frame is a protocol error.
-- Flow control is honoured in both directions. The server advertises a window of 1 MiB per stream and 4 MiB per connection.
+- Flow control applies in both directions. The server advertises a window of 1 MiB per stream and 4 MiB per connection.
 - The client keeps one connection per channel and opens a new one when the connection is gone.
-- The HPACK encoder never adds to the dynamic table, and the `authorization` metadata is never indexed.
+- The HPACK encoder never adds to the dynamic table, and it never adds the `authorization` metadata to an index.
 
 ## Limits
 
@@ -77,7 +77,7 @@ Other cases:
 | Concurrent streams per connection | `limits.max_in_flight_requests` (256) | `REFUSED_STREAM` |
 | Frame size | 16384 octets | Connection error `FRAME_SIZE_ERROR` |
 | Header list | 8 KiB | `ENHANCE_YOUR_CALM` |
-| Header block across CONTINUATION frames | 32 KiB | Connection error |
+| Header block across `CONTINUATION` frames | 32 KiB | Connection error |
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |
 
 ## Steps: serve gRPC
@@ -101,14 +101,14 @@ Add `.tls = .{ .trust = ... }` for TLS and `.extra_metadata = &.{ .{ .name = "au
 
 ## Tests
 
-- HPACK is tested with every example of RFC 7541 appendix C<sup>[4](#ref-4)</sup>.
+- The tests check HPACK with every example of RFC 7541 appendix C<sup>[4](#ref-4)</sup>.
 - HTTP/2 loopback tests cover flow control with bodies larger than the windows, interleaved streams, resets and settings<sup>[5](#ref-5)</sup>.
 - The MCP client runs over the channel against the SDK server. The tests cover discovery, tools with progress, mirrored metadata and multi round-trip requests. They also cover errors in the trailers, deadlines, a listen stream and TLS with ALPN `h2`.
 - A raw HTTP/2 client checks the unknown path, the wrong content type and missing metadata.
 
 ## References
 
-1. <a name="ref-1"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, including custom transports.
+1. <a name="ref-1"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, and the rules for custom transports.
 2. <a name="ref-2"></a> [GRPC-HTTP2](Bibliography#grpc-http2): gRPC over HTTP/2.
 3. <a name="ref-3"></a> [MCP-SEP-2243](Bibliography#mcp-sep-2243): HTTP headers derived from the message.
 4. <a name="ref-4"></a> [HPACK-RFC7541](Bibliography#hpack-rfc7541): HPACK: Header Compression for HTTP/2.

@@ -32,14 +32,14 @@ const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth = &
 
 1. It parses the `WWW-Authenticate` header for `resource_metadata`, `scope` and `error`.
 2. It fetches the protected resource metadata from the header URL, else from the path-inserted well-known location, else from the root. The `resource` must be the server URL or a parent of it, else the flow stops.
-3. It fetches the authorization server metadata in the order the specification gives for issuers with and without a path. The `issuer` must equal the URL that was queried, else the flow stops.
+3. It fetches the authorization server metadata in the order the specification gives for issuers with and without a path. The `issuer` must equal the URL of the query, else the flow stops.
 4. It registers once per issuer. A new issuer in the metadata discards every credential of the old one<sup>[6](#ref-6)</sup>.
 5. It selects the scope: the challenge, else `scopes_supported` of the resource, else none. On a `403` it unites the scopes it holds with the challenged scope. It adds `offline_access` when the authorization server lists it.
 6. It sends the authorization request with PKCE S256<sup>[7](#ref-7)</sup>, `state` and the `resource` indicator<sup>[8](#ref-8)</sup>. It refuses a server that does not list `S256`.
 7. It validates `state` and `iss`<sup>[9](#ref-9)</sup>. The `iss` comparison is a string comparison without normalization. When the server advertised `iss`, a missing `iss` is an error.
 8. It requests the token with the client authentication method the server supports: `client_secret_basic`, `client_secret_post` or `none`.
 
-The client stops after three challenges for one request. Tokens are sent as `Authorization: Bearer` headers only<sup>[10](#ref-10)</sup>.
+The client stops after three challenges for one request. The client sends tokens as `Authorization: Bearer` headers only<sup>[10](#ref-10)</sup>.
 
 ## Protect a server
 
@@ -69,7 +69,7 @@ With the `auth` option the HTTP server does this:
 - A token without a required scope gets `403` with `error="insufficient_scope"` and the full scope list.
 - A valid token puts a principal into the request context. A handler reads it with `ctx.principal()`.
 
-The token is checked before the server reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
+The server checks the token before it reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
 
 `JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. It requires the configured issuer and audience. `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
 
@@ -89,5 +89,5 @@ The official conformance suite runs 25 scored `auth/*` scenarios for revision 20
 8. <a name="ref-8"></a> [RFC8707](Bibliography#rfc8707): Resource Indicators for OAuth 2.0.
 9. <a name="ref-9"></a> [RFC9207](Bibliography#rfc9207): OAuth 2.0 Authorization Server Issuer Identification.
 10. <a name="ref-10"></a> [RFC6750](Bibliography#rfc6750): The OAuth 2.0 Authorization Framework: Bearer Token Usage.
-11. <a name="ref-11"></a> [MCP-AUTH-SECURITY-2026-07-28](Bibliography#mcp-auth-security-2026-07-28): Security requirements of authorization, including the token passthrough rule.
+11. <a name="ref-11"></a> [MCP-AUTH-SECURITY-2026-07-28](Bibliography#mcp-auth-security-2026-07-28): Security requirements of authorization, with the token passthrough rule.
 12. <a name="ref-12"></a> [MCP-AUTH-2026-07-28](Bibliography#mcp-auth-2026-07-28): Authorization overview.

@@ -13,7 +13,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | HTTP bind address | `127.0.0.1` | A local server is not reachable from the network without an explicit address. |
 | `Origin` and `Host` checks | Loopback only | Protection against DNS rebinding<sup>[3](#ref-3)</sup>. |
 | Request state | Sealed with AES-256-GCM, 600 s lifetime | The client can change `requestState`. |
-| Cache hints | `ttlMs: 0`, `cacheScope: private` | Nothing is cached across users without an explicit choice. |
+| Cache hints | `ttlMs: 0`, `cacheScope: private` | The client caches nothing across users without an explicit choice. |
 | Body and line limits | 4 MiB per HTTP body, 16 MiB per stdio line | Bounded memory per request. |
 | Schema validation | Every tool call, no network `$ref` | A schema cannot make the server fetch a URL. |
 | TLS | TLS 1.3 only, no resumption, no early data | The smallest safe protocol surface. |
@@ -37,9 +37,9 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | --- | --- | --- |
 | Missing `_meta` fields answer `-32602` | `server/Server.zig` | `discover and ladder errors` |
 | A missing client capability answers `-32021` | `server/Server.zig` | `tools list and call` |
-| `requestState` is treated as attacker-controlled | `server/request_state.zig` | `multi round-trip request with sealed state`, conformance `input-required-result-tampered-state` |
-| Only declared input kinds are requested | `server/mrtr.zig` | conformance `input-required-result-capability-check` |
-| Tool arguments are validated | `schema/validator.zig` | `tool schemas validate arguments and structured output` |
+| The server treats `requestState` as attacker-controlled | `server/request_state.zig` | `multi round-trip request with sealed state`, conformance `input-required-result-tampered-state` |
+| The server requests only declared input kinds | `server/mrtr.zig` | conformance `input-required-result-capability-check` |
+| The server validates tool arguments | `schema/validator.zig` | `tool schemas validate arguments and structured output` |
 | Structured output matches the output schema | `server/Server.zig` | the same test |
 | Not found resources answer `-32602` with the URI | `server/Server.zig` | conformance `sep-2164-resource-not-found` |
 | Completion values are limited to 100 | `server/Server.zig` | `resources, templates, prompts, completion` |
@@ -49,30 +49,30 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 | Requirement | Module | Test |
 | --- | --- | --- |
-| Every token is validated with its audience | `auth/jwt.zig`, `auth/resource_server.zig` | `hs256 round trip and claims`, `challenges and decisions` |
-| Tokens are never passed through | `transport/http.zig` | `resource server: metadata, challenges and the principal` |
+| The resource server validates every token with its audience | `auth/jwt.zig`, `auth/resource_server.zig` | `hs256 round trip and claims`, `challenges and decisions` |
+| The server never passes tokens through | `transport/http.zig` | `resource server: metadata, challenges and the principal` |
 | Challenges carry `resource_metadata` and `scope` | `auth/resource_server.zig` | the same tests |
 | PKCE S256, refusal without it | `auth/oauth_client.zig` | conformance `auth/*` |
 | `iss` compared without normalization | `auth/oauth_client.zig` | conformance `auth/iss-normalized` |
 | Credentials bound to one issuer | `auth/oauth_client.zig` | conformance `auth/authorization-server-migration` |
 | A bounded number of step-up attempts | `auth/oauth_client.zig` | conformance `auth/scope-retry-limit` |
 | The `resource` of the metadata must cover the server URL | `auth/oauth_client.zig` | conformance `auth/resource-mismatch` |
-| Authorization URLs are never opened by the SDK | `auth/oauth_client.zig` | design: the `callback` mode gives the URL to the application |
+| The SDK never opens authorization URLs | `auth/oauth_client.zig` | design: the `callback` mode gives the URL to the application |
 
 ## TLS threats
 
 | Requirement | Module | Test |
 | --- | --- | --- |
-| TLS 1.2 and older are refused | `tls/handshake/server.zig` | `a TLS 1.2 client hello is refused with protocol_version` |
-| Low-order and invalid peer keys are rejected | `tls/handshake/key_share.zig` | `rejects malformed and low-order peer keys` |
-| Records are bounded and padding is checked | `tls/Connection.zig` | `encrypted record round trip` |
-| Key material is wiped | `tls/suites.zig`, `tls/PrivateKey.zig` | `deinit` and `wipe` functions |
-| Handshake messages are bounded to 16 KiB | `tls/handshake/server.zig` | `MessageReader` limit |
+| The server refuses TLS 1.2 and older | `tls/handshake/server.zig` | `a TLS 1.2 client hello is refused with protocol_version` |
+| The handshake rejects low-order and invalid peer keys | `tls/handshake/key_share.zig` | `rejects malformed and low-order peer keys` |
+| Records have a size limit, and the connection checks the padding | `tls/Connection.zig` | `encrypted record round trip` |
+| The SDK wipes key material | `tls/suites.zig`, `tls/PrivateKey.zig` | `deinit` and `wipe` functions |
+| Handshake messages have a limit of 16 KiB | `tls/handshake/server.zig` | `MessageReader` limit |
 
 ## Not covered yet
 
 - Rate limits per principal for tools and logging.
-- Icon fetching rules on the client.
+- Rules for the icon fetch on the client.
 - Certificate revocation and name constraints in the TLS client (planned with the client).
 - An external security review of the TLS code.
 

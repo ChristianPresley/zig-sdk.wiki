@@ -15,7 +15,7 @@ Revision 2026-07-28 keeps some features of older revisions in a deprecated state
 | Roots | `Server.Options.mrtr.roots` | A handler can ask for `roots/list`. |
 | Logging | `Server.Options.capabilities.logging` | `ctx.log` sends `notifications/message` on a request stream when the request set a `logLevel`. |
 
-The multi round-trip request itself is not deprecated: elicitation stays. The client answers the deprecated input kinds only when it declared them in `Client.Options.capabilities` and gave the hooks `sample` and `list_roots`.
+The specification keeps the multi round-trip request itself: elicitation stays. The client answers the deprecated input kinds only when it declared them in `Client.Options.capabilities` and gave the hooks `sample` and `list_roots`.
 
 ## Client options
 

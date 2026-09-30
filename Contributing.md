@@ -43,7 +43,7 @@ Edit the wiki only in a clone of the wiki repository. Commit with the same rules
 
 ## Scope
 
-The SDK obeys MCP specification revision 2026-07-28 only. Changes that add behaviour from older revisions are not accepted.
+The SDK obeys MCP specification revision 2026-07-28 only. The project does not accept changes that add behavior from older revisions.
 
 ## References
 

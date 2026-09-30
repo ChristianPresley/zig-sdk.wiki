@@ -34,6 +34,10 @@ Enable the Tasks extension and return `.start_task` from the tool. The client po
 
 The prose follows ASD-STE100 Simplified Technical English, customized for this project. Short sentences, one meaning per word, active voice. `zig build lint-docs` checks it. See [Style Guide (STE)](Style-Guide-STE).
 
+## How do I put the server behind nginx or Caddy?
+
+Bind the SDK server to loopback and let the proxy terminate TLS. Add the public name to `allowed_hosts` when the proxy forwards it. See [Deploy Reverse Proxy](Deploy-Reverse-Proxy).
+
 ## Where are the API docs?
 
 `zig build docs` writes them to `zig-out/docs`. The CI job `docs` uploads them as an artifact.

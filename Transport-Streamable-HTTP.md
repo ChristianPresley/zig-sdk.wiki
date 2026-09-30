@@ -1,0 +1,97 @@
+# Transport Streamable HTTP
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+
+The Streamable HTTP transport carries each JSON-RPC request in one HTTP `POST`<sup>[1](#ref-1)</sup>. The server answers with one JSON message or with a stream of server-sent events (SSE). The HTTP headers mirror the method and the name of each request. This page describes the server side, the client side and the security defaults of the SDK.
+
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+
+## The server
+
+`mcp.transport.http.Server` serves one MCP server on one path.
+
+```zig
+var http_server: mcp.transport.http.Server = .init(io, gpa, &server, .{ .port = 3000 });
+defer http_server.deinit();
+try http_server.bind();
+try http_server.serve();
+```
+
+`bind()` opens the listen socket. After `bind()`, `bound_port` has the port, also when you give port 0. `serve()` accepts connections until a call to `shutdown()`. `shutdown()` is safe to call from another task. It ends the active streams.
+
+The options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `address` | `127.0.0.1` | The address to bind. The default accepts loopback connections only. |
+| `port` | 3000 | The port. |
+| `path` | `/mcp` | The path of the MCP endpoint. |
+| `response_mode` | `auto` | `auto` sends JSON or SSE as the request needs. `sse` always sends SSE. `json` never requires SSE in the `Accept` header. |
+| `allowed_origins` | empty | The origins that the server accepts. Empty means loopback origins only. |
+| `allowed_hosts` | empty | The host names that the server accepts in the `Host` header. Empty means loopback names and the bound address. |
+| `keepalive` | true | Send an SSE comment on a listen stream every `limits.http.sse_keepalive` (15 s). |
+| `tls` | null | Serve HTTPS with this TLS 1.3 server. See [TLS and Certificates](TLS-and-Certificates). |
+| `auth` | null | Require a bearer token and serve the protected resource metadata. See [Authorization](Authorization). |
+
+## Requests and responses
+
+The server accepts `POST` on the endpoint path only. The request body is one JSON-RPC message.
+
+| Request | Response |
+| --- | --- |
+| A request with a result and no notification | `200` with `application/json` |
+| A request that sends notifications, or a listen stream | `200` with `text/event-stream` |
+| A notification | `202 Accepted` with no body |
+| A response from the client | `400` with `-32600` |
+| Another path | `404` |
+| A method other than `POST` | `405` with `Allow: POST` |
+| An `Origin` or a `Host` that the server does not accept | `403` with `-32600` |
+| A content type that is not `application/json` | `415` |
+| An `Accept` header without both media types | `406` |
+| A body larger than `limits.http.max_body_bytes` (4 MiB) | `413` |
+| A request head larger than `limits.http.max_head_bytes` (16 KiB) | `431` |
+| Text that is not JSON | `400` with `-32700` |
+| A header mismatch, or a protocol version that is not 2026-07-28 | `400` with the JSON-RPC error |
+| An unknown method | `404` with `-32601` |
+
+On a JSON response, the HTTP status follows the JSON-RPC error code. The codes `-32700`, `-32600`, `-32602`, `-32020`, `-32021` and `-32022` give `400`. The code `-32601` gives `404`. All other responses give `200`.
+
+An SSE response has the headers `cache-control: no-cache, no-transform` and `x-accel-buffering: no`. Each event has the type `message` and one JSON-RPC message in its data<sup>[2](#ref-2)</sup>. The last event carries the response. Then the server closes the connection, because the stream and the connection end together.
+
+## Header mirroring
+
+Every request carries `MCP-Protocol-Version` and `Mcp-Method`<sup>[3](#ref-3)</sup>. A request for a tool, a resource or a prompt also carries `Mcp-Name`. Tool parameters with an `x-mcp-header` annotation also travel in `Mcp-Param-*` headers.
+
+A value that is not plain visible ASCII travels as `=?base64?...?=`. The decoder requires standard base64 with padding. The server compares every header with the body before it runs the handler. A missing header or a different value gets `-32020`.
+
+A client without headers that sends `initialize` gets the error for an unsupported protocol version, with the supported versions. The server supports 2026-07-28 only.
+
+## The client
+
+`mcp.transport.HttpClient.init(io, gpa, options)` makes the client transport. `transport()` gives the transport for `mcp.Client`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `url` | none | The URL of the endpoint, with `http` or `https`. |
+| `extra_headers` | empty | Headers that the client adds to every request. |
+| `max_response_bytes` | 4 MiB | The maximum size of a JSON response. |
+| `poll_interval` | 50 ms | How often a request checks for cancellation and its deadline. |
+| `auth` | null | An OAuth 2.1 client that answers `401` and `403` challenges. |
+| `tls` | null | The trust policy and the client certificate for `https`. Null uses the system trust store. |
+
+Each request is one `POST` on its own HTTP/1.1 connection. The client mirrors the request into the `Mcp-*` headers. It learns the `x-mcp-header` annotations from `tools/list` results. It removes a tool with an invalid annotation from the list that the application sees.
+
+## Security defaults
+
+- The server binds to `127.0.0.1`.
+- The server compares the `Origin` and `Host` headers with the allowed lists before it reads the body. This check prevents DNS rebinding attacks<sup>[1](#ref-1)</sup>.
+- With `auth`, the server checks the bearer token before it reads the body. The raw token never gets to a handler.
+- The server limits the body size, the head size, the number of connections and the time to read a request head. See [Limits and Security](Limits-and-Security).
+
+Before you bind to an address other than loopback, set `allowed_origins` and `allowed_hosts`. Behind a reverse proxy, read [Deploy Reverse Proxy](Deploy-Reverse-Proxy).
+
+## References
+
+1. <a name="ref-1"></a> [MCP-HTTP-2026-07-28](Bibliography#mcp-http-2026-07-28): Streamable HTTP transport, with the security warning about the `Origin` header.
+2. <a name="ref-2"></a> [WHATWG-SSE](Bibliography#whatwg-sse): Server-sent events.
+3. <a name="ref-3"></a> [MCP-SEP-2243](Bibliography#mcp-sep-2243): HTTP headers derived from the message.
