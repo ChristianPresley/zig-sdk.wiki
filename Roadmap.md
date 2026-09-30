@@ -41,6 +41,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | Item | State |
 | --- | --- |
 | A release of the work of milestones M7 to M11 | Open. The work is on `main`, and the changelog lists it under "Unreleased". The last release is 0.1.0. The next release is a minor release. See [Versioning](Versioning). |
+| The `fuzz` job of the nightly workflow | Open. The job fails on Zig 0.16.0. The fuzz path of the test runner of the toolchain does not compile, because it gives a `builtin.StackTrace` to `std.debug.writeStackTrace`. The other nightly jobs pass. The fuzz targets run their corpus inputs as unit tests in the CI. |
 
 ## Later
 
