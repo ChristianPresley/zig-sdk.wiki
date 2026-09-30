@@ -43,7 +43,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | A release of the work of milestones M7 to M11 | Open. The work is on `main`, and the changelog lists it under "Unreleased". The last release is 0.1.0. The next release is a minor release. See [Versioning](Versioning). |
 | The `fuzz` job of the nightly workflow | Done in [pull request 7](https://github.com/ChristianPresley/zig-sdk/pull/7). On Zig 0.16.0 the fuzz path of the test runner of the toolchain does not compile, and the self-hosted backend emits no coverage table. The option `-Dfuzz` corrects both, and the job fuzzes with coverage. The first fuzz runs found a use of freed memory in the HPACK decoder and integer overflows in two TLS parsers. The same pull request corrects these defects. |
 | The protection of the Unix socket on Windows | Done in [pull request 8](https://github.com/ChristianPresley/zig-sdk/pull/8). The socket file has an access control list that allows access only to the user of the process. |
-| The directory check and the protected move of the Unix socket | In review in [pull request 9](https://github.com/ChristianPresley/zig-sdk/pull/9). The server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path after it applies the protection. |
+| The directory check and the protected move of the Unix socket | Done in [pull request 9](https://github.com/ChristianPresley/zig-sdk/pull/9). The server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path after it applies the protection. |
 
 ## Later
 

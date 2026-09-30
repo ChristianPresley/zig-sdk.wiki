@@ -21,6 +21,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | TLS | TLS 1.3 only, no resumption, no early data | The smallest safe protocol surface. |
 | TLS key exchange | X25519MLKEM768 first | Recorded TLS traffic stays secret also against a future quantum computer. |
 | Unix socket file | Mode `0600`, or on Windows an access control list for the owner only | Only the owner can connect on Linux and on Windows. |
+| Unix socket directory | A private directory only, and a protected move of the socket | Another account cannot put its own socket at the path. No client connects before the socket has its protection. |
 | Icons | `https` on the server origin and `data:` only, no credentials, no SVG | An icon cannot make the client send a request to another host or send its credentials. |
 | Tokens | `Authorization: Bearer` only, never logged | Bearer token usage rules<sup>[4](#ref-4)</sup>. |
 
@@ -44,6 +45,9 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A Unix socket path never overflows the `sockaddr_un` of the target | `transport/unix.zig` | `a socket path longer than sockaddr_un gives NameTooLong` |
 | The Unix socket file has the mode `0600` on POSIX | `transport/unix.zig` | `unix socket file has mode 0600 on POSIX` |
 | The Unix socket file allows only the owner on Windows | `transport/unix.zig`, `transport/windows_acl.zig` | `unix socket file allows only the owner on Windows` |
+| The Unix socket server refuses a directory where other accounts can add, delete or rename entries | `transport/unix.zig`, `transport/socket_dir.zig`, `transport/windows_acl.zig` | `unix socket server refuses a directory that others can write to on POSIX`, `unix socket server refuses a directory with a parent that others can rename it in`, `unix socket server refuses a directory that others can write to on Windows` |
+| `createPrivateDirectory` makes a directory for the user only | `transport/socket_dir.zig`, `transport/windows_acl.zig` | `createPrivateDirectory gives mode 0700 on POSIX`, `createPrivateDirectory gives an owner-only list on Windows` |
+| The socket moves to its path only after it has its protection | `transport/unix.zig` | `unix socket server leaves only the socket in its directory` |
 | The Unix socket server never replaces a file that is not a socket or the socket of a live server | `transport/unix.zig` | `unix socket server refuses a path that is not a socket`, `unix socket server refuses a live socket, replaces a stale one and removes its own` |
 | A closed Unix socket connection cancels only its own requests | `transport/unix.zig`, `transport/stdio.zig` | `unix socket server cancels the requests of a closed connection` |
 

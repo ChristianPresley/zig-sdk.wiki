@@ -41,7 +41,7 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | --- | --- | --- |
 | `unix_socket.max_connections` | 64 | The server closes the new connection at once. |
 
-The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. A socket path must fit into the `sockaddr_un` structure of the target, `unix.max_path_len`. A longer path gives `error.NameTooLong`. See [Transport Unix Socket](Transport-Unix-Socket).
+The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. A socket path must fit into the `sockaddr_un` structure of the target, `unix.max_path_len`. A longer path gives `error.NameTooLong`. The path of the directory of the socket plus 14 bytes must also fit, for the private directory of `bind`. See [Transport Unix Socket](Transport-Unix-Socket).
 
 ## Streamable HTTP
 
@@ -135,5 +135,6 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
 - The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.
 - The Unix socket server sets the mode `0600` on its socket file (on Windows, an access control list for the owner only) and never replaces a file that is not a socket.
+- The Unix socket server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path only after it applies the protection.
 - An RSA key verifies each signature before the signature goes out.
 - The client verifies each skill file against the size and the digest of the skill entry.

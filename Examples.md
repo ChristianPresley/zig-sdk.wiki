@@ -14,7 +14,7 @@ The `examples/` directory has small programs for each transport. `zig build exam
 | `https_server` | A server over HTTPS with the in-tree TLS 1.3 server. Arguments: the certificate and the key in PEM, and the port. |
 | `grpc_server` | A server over the gRPC binding, cleartext or TLS with ALPN `h2`. |
 | `grpc_client` | A client over the gRPC binding that discovers the server, lists the tools and calls `add`. |
-| `unix_server` | A server on a Unix domain socket with one tool. Argument: the path of the socket file, `mcp.sock` by default. |
+| `unix_server` | A server on a Unix domain socket with one tool. Argument: the path of the socket file in a private directory. By default it creates the private directory `mcp-run` and uses `mcp-run/mcp.sock`. |
 | `client_cli` | A client for the command line over stdio, Streamable HTTP or a Unix domain socket. It lists the tools or calls one. |
 | `consumer/` | A separate project that depends on the SDK with `b.dependency("mcp", ...)`. |
 
@@ -40,22 +40,22 @@ zig build examples
 
 ## Steps: try the Unix socket pair
 
-1. Start the server on a socket file:
+1. Start the server. It creates the private directory `mcp-run` and the socket file `mcp-run/mcp.sock`:
 
 ```bash
-./zig-out/bin/unix_server /tmp/mcp.sock
+./zig-out/bin/unix_server
 ```
 
 2. List the tools in another shell:
 
 ```bash
-./zig-out/bin/client_cli unix /tmp/mcp.sock -- list
+./zig-out/bin/client_cli unix mcp-run/mcp.sock -- list
 ```
 
 3. Call a tool with JSON arguments:
 
 ```bash
-./zig-out/bin/client_cli unix /tmp/mcp.sock -- call add '{"a":2,"b":3}'
+./zig-out/bin/client_cli unix mcp-run/mcp.sock -- call add '{"a":2,"b":3}'
 ```
 
 See [Transport Unix Socket](Transport-Unix-Socket).

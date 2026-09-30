@@ -11,7 +11,8 @@ The Unix socket transport carries JSON-RPC messages over a stream socket at a fi
 The server accepts many connections on one socket file. Each connection behaves as one stdio peer. See [Transport stdio](Transport-stdio).
 
 ```zig
-var transport: mcp.transport.unix.Server = .init(io, gpa, &server, .{ .path = "/run/user/1000/mcp.sock" });
+try mcp.transport.unix.createPrivateDirectory(io, "/run/user/1000/mcp");
+var transport: mcp.transport.unix.Server = .init(io, gpa, &server, .{ .path = "/run/user/1000/mcp/mcp.sock" });
 defer transport.deinit();
 try transport.bind();
 try transport.serve();
@@ -21,7 +22,7 @@ try transport.serve();
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `path` | none | The path of the socket file. |
+| `path` | none | The path of the socket file. Its directory must be private. See [Security](#security). |
 | `mode` | `0o600` | The file mode of the socket file on POSIX systems. On Windows a mode without group and other bits gives the socket file an access control list for the owner only. |
 
 The transport takes its limits from the options of the `mcp.Server`. Each connection obeys these rules:
@@ -42,7 +43,7 @@ The transport takes its limits from the options of the `mcp.Server`. Each connec
 `mcp.transport.unix.Client.connect(io, gpa, options)` connects to a socket file and starts a reader task. `transport()` gives the transport for `mcp.Client`.
 
 ```zig
-const conn = try mcp.transport.unix.Client.connect(io, gpa, .{ .path = "/run/user/1000/mcp.sock" });
+const conn = try mcp.transport.unix.Client.connect(io, gpa, .{ .path = "/run/user/1000/mcp/mcp.sock" });
 defer conn.deinit();
 var client: mcp.Client = .init(gpa, io, .{ .info = .{ .name = "cli", .version = "0.1.0" } });
 defer client.deinit();
@@ -53,17 +54,37 @@ The options of `connect` are `path`, `limits`, `poll_interval` (50 ms), `on_noti
 
 ## Security
 
-- On POSIX systems, the server sets the mode `0600` on the socket file after `bind`. `Options.mode` changes the mode. Before the change, the umask of the process applies.
-- Linux requires write permission on the socket file for a connection. With the mode `0600`, only the owner and the superuser can connect. Some other systems do not obey the mode of a socket file.
-- Thus we recommend a socket directory that only the owner can open, for example `$XDG_RUNTIME_DIR` on Linux. The directory rule protects the socket on all systems.
+The server does not check the credentials of the peer (`SO_PEERCRED` or `getpeereid`). The directory of the socket and the protection of the socket file control the access.
+
+### The directory of the socket
+
+An account that can add, delete or rename entries in the directory can put its own socket at the path. A client then connects to that socket and not to the server. Thus `bind` refuses such a directory with `error.DirectoryNotPrivate`, for each value of `Options.mode`.
+
+- On POSIX systems, the owner of the directory must be the user of the process or root. Other accounts must not have write permission, also not with the sticky bit. With the sticky bit, another account can put a socket at the path before the server starts. The group can have write permission only when `Options.mode` gives the group access to the socket.
+- On POSIX systems, `bind` also checks each parent directory up to `/`. The owner must be the user or root. A parent that other accounts can write to must have the sticky bit, so that they cannot rename a directory that they do not own.
+- On Windows, the owner and each entry of the access control list that applies to the directory must be a trusted account. The trusted accounts are the user of the process, the local system account, the Administrators group and TrustedInstaller. On Windows, `bind` does not check the parent directories.
+
+`mcp.transport.unix.createPrivateDirectory(io, path)` makes a safe directory. On POSIX systems the directory has the mode `0700`. On Windows it has a protected access control list for the user only, and its files inherit that list. The list is part of the creation, so changes to the list of the parent do not reach the directory. A directory that is already at `path` must be private, or the call gives `error.DirectoryNotPrivate`.
+
+On Linux, a directory in `$XDG_RUNTIME_DIR` is a good choice. On Windows, a directory in `%LOCALAPPDATA%` is a good choice.
+
+### The protection of the socket file
+
+- On POSIX systems, the socket file has the mode `0600`. `Options.mode` changes the mode. Linux requires write permission on the socket file for a connection, so only the owner and the superuser can connect. Some other systems do not obey the mode of a socket file. The directory rule protects the socket on these systems.
+- On Windows, see [Platforms](#platforms).
+- `bind` cannot give a mode or a list to the new socket file. Thus `bind` creates the socket in a new private directory next to the path, with a name such as `.mcp-3fa2c1`. It sets the mode or the list, and then it moves the socket to the path. No client can connect before the socket has its protection. After a crash during `bind`, the private directory can stay. You can remove it.
+
+### The path
+
 - The server refuses to start when a file that is not a socket is at the path (`error.PathNotSocket`). It does not change that file. A symbolic link at the path also gives `error.PathNotSocket`.
 - The server removes a socket file at the path only when a test connection to it fails. A live server makes `bind` fail with `error.AddressInUse`. When the test connection gets a permission error, `bind` fails with `error.AccessDenied` and the file stays.
 - The server removes its socket file at shutdown. After a crash, the file stays. The next start removes it.
-- The server does not check the credentials of the peer (`SO_PEERCRED` or `getpeereid`). The file mode and the directory control the access.
 
 ## Platforms
 
 Linux, macOS and the BSD systems have Unix domain sockets. The path must fit into the `sockaddr_un` structure of the target. The limit is 108 bytes on Linux, and 104 bytes on macOS and the BSD systems. `mcp.transport.unix.max_path_len` has the limit of the build target. A longer path makes `bind` and `connect` fail with `error.NameTooLong`.
+
+During `bind` the socket is in a private directory with an 11-byte name next to the path. Thus the path of the directory of the socket plus 14 bytes must also fit.
 
 Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory.
 
@@ -73,7 +94,7 @@ On a target without Unix domain sockets, such as `wasm32-wasi`, `supported` is f
 
 ## Example
 
-`examples/unix_server.zig` serves the tool `add` on a socket file. `zig build run-unix_server -- /tmp/mcp.sock` starts it, and `client_cli unix /tmp/mcp.sock -- list` lists its tools. See [Examples](Examples).
+`examples/unix_server.zig` serves the tool `add` on a socket file. `zig build run-unix_server` creates the private directory `mcp-run` and listens on `mcp-run/mcp.sock`. `client_cli unix mcp-run/mcp.sock -- list` lists its tools. A path in `/tmp` does not work, because other accounts can write to `/tmp`. See [Examples](Examples).
 
 ## References
 
