@@ -18,7 +18,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | stdio transport (server and client) | Done. |
 | Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
 | TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |
-| TLS 1.3 client | Planned. |
+| TLS 1.3 client | Done. See [TLS and Certificates](TLS-and-Certificates). |
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |

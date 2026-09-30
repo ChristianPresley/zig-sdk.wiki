@@ -26,11 +26,11 @@ The client stamps `_meta` on every request: the protocol version, the client inf
 | --- | --- |
 | In-memory link to a server in the same process | `mcp.transport.memory.ClientLink.init(io, gpa, &server).transport()` |
 | stdio with a child process | `mcp.transport.stdio.Client.spawn(io, gpa, .{ .argv = ... })` then `.transport()` |
-| Streamable HTTP and HTTPS | `mcp.transport.HttpClient.init(io, gpa, .{ .url = ... })` then `.transport()` |
+| Streamable HTTP and HTTPS | `mcp.transport.HttpClient.init(io, gpa, .{ .url = ... })` then `.transport()`. For `https`, `tls = .{ .trust = ..., .identity = ... }` sets the trust policy and a client certificate; the default is the system trust store. See [TLS and Certificates](TLS-and-Certificates). |
 
 The stdio client demuxes responses by id, and notifications by progress token and subscription id. It sends `notifications/cancelled` when a request times out or is cancelled. `close()` closes the standard input of the process and waits for it. `kill()` terminates it at once.
 
-The HTTP client sends one POST per request<sup>[3](#ref-3)</sup>. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Authorization](Authorization) for the `auth` option.
+The HTTP client opens one connection and sends one POST per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Authorization](Authorization) for the `auth` option.
 
 ## Requests
 

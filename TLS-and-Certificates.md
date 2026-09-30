@@ -2,11 +2,11 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
 
-The SDK has its own TLS 1.3 server in `src/tls/`. It uses the primitives of the Zig standard library and obeys RFC 8446<sup>[1](#ref-1)</sup>. There is no dependency on OpenSSL or on another library. The standard library has a TLS client but no server, and the client has no ALPN.
+The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primitives of the Zig standard library and obey RFC 8446<sup>[1](#ref-1)</sup>. There is no dependency on OpenSSL or on another library. The standard library has a TLS client but no server, and its client has no ALPN and no client certificates.
 
 **Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
 
-## What the server supports
+## What the server and the client support
 
 | Feature | Values |
 | --- | --- |
@@ -16,7 +16,9 @@ The SDK has its own TLS 1.3 server in `src/tls/`. It uses the primitives of the 
 | Certificate keys | ECDSA P-256, ECDSA P-384, Ed25519. |
 | Key formats | PKCS#8 and SEC1 in PEM. RSA keys are rejected. |
 | Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode. |
-| Not in this version | Session tickets, pre-shared keys, early data, client certificates. |
+| Client certificates | Optional or required on the server. The client presents a chain when the server asks. |
+| Certificate signatures the client verifies | ECDSA P-256 and P-384, Ed25519, RSA PKCS#1 v1.5 and RSA-PSS in the chain. The `CertificateVerify` signature can be ECDSA, Ed25519 or RSA-PSS. |
+| Not in this version | Session tickets, pre-shared keys, early data, post-quantum key exchange, RSA server keys. |
 
 ## Steps: serve HTTPS
 
@@ -49,6 +51,36 @@ curl -k --tlsv1.3 -X POST https://127.0.0.1:8443/mcp -H "content-type: applicati
 
 `examples/https_server.zig` shows the full program.
 
+## Steps: connect with the client
+
+1. Choose a trust policy, `mcp.tls.Trust`:
+
+| Policy | Meaning |
+| --- | --- |
+| `ca_set` | The chain must lead to an anchor in a `mcp.tls.CaSet`. Load anchors with `addPem`, `addDer` or `addFile`. |
+| `bundle` | The chain must lead to an anchor of a `std.crypto.Certificate.Bundle`, for example the system roots. |
+| `pinned_leaf` | The leaf certificate must equal the given DER bytes. |
+| `self_signed` | The leaf must be self-signed and valid. This proves nothing about who holds it. |
+| `no_verification` | No check at all. Only for tests. |
+
+2. Run the handshake on a connected stream:
+
+```zig
+var conn = try mcp.tls.connect(&reader.interface, &writer.interface, .{
+    .io = io,
+    .host = "mcp.example.com",
+    .trust = .{ .ca_set = &anchors },
+    .alpn = &.{"http/1.1"},
+    .read_buffer = &read_buf,
+    .write_buffer = &write_buf,
+});
+defer conn.deinit();
+```
+
+The client checks the host name against the leaf certificate. An IP address literal is checked against the `iPAddress` names and is not sent as server name. The chain walk requires each issuer to be a certificate authority (basic constraints and key usage), and it obeys path length constraints. Every failure ends the handshake with the matching alert: `bad_certificate`, `unknown_ca` or `certificate_expired`.
+
+The Streamable HTTP client uses this client for `https` URLs. `HttpClient.Options.tls` carries the trust policy and an optional client identity. Without it the client loads the system trust store. See [Client Guide](Client-Guide).
+
 ## Configuration
 
 `mcp.tls.Server.Config` has these fields:
@@ -59,12 +91,18 @@ curl -k --tlsv1.3 -X POST https://127.0.0.1:8443/mcp -H "content-type: applicati
 - `require_alpn`: reject a client that negotiates no protocol.
 - `cipher_suites` and `groups`: the preference lists.
 - `server_name_mismatch`: `ignore` or `alert` (`unrecognized_name`).
+- `client_auth`: `none`, `optional` or `required`. With `optional` or `required` the server sends a `CertificateRequest`.
+- `client_trust`: the `mcp.tls.Trust` policy for the client chain. The fingerprint of the accepted leaf is in `Connection.peer_fingerprint`.
+
+`mcp.tls.ClientOptions` has `host`, `trust`, `alpn`, `cipher_suites`, `groups`, `identity` (a `CertChain` for client authentication), the buffers, `alert` and `now_sec`.
 
 ## Tests
 
 - Loopback tests run the server against the standard library client for every key type and cipher suite.
+- Loopback tests run the SDK client against the SDK server. They cover every key type, every cipher suite and a HelloRetryRequest. They also cover chain validation by name and by address, host mismatch, untrusted chains and client certificates in every mode.
 - The key schedule is tested against the vectors of RFC 8448<sup>[3](#ref-3)</sup>.
-- Interop tests run `openssl s_client` (chain verification, ALPN, a HelloRetryRequest with `X448:P-384`) and `curl` when the tools are installed.
+- Interop tests run `openssl s_client` (chain verification, ALPN, a HelloRetryRequest with `X448:P-384`), `openssl s_server` against the SDK client, and `curl` when the tools are installed.
+- The MCP client runs over HTTPS with the CA set, a pinned leaf and a client certificate.
 
 ## References
 
