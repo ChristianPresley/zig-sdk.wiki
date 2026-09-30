@@ -25,9 +25,6 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 ## Open items in the client
 
 - A result cache keyed by authorization partition.
-- Automatic retry of idempotent requests after a lost stream.
-- Reconnection of listen streams after a stdio restart.
-- Job objects on Windows and process groups on POSIX for child processes.
 - Icon fetching rules.
 
 ## Later

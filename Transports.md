@@ -18,6 +18,10 @@ The server reads one JSON-RPC message per line from standard input and writes on
 
 `mcp.transport.stdio.serve(io, gpa, &server)` runs a server on the process streams. `mcp.transport.stdio.Client.spawn` starts a server process for a client.
 
+The client puts the server process in its own process group on POSIX and in a job object on Windows (`process_group`, on by default). Then `close` and `kill` also end the processes the server started. `close` ends standard input and waits `limits.shutdown_grace` (2 s) for the exit. Then it sends `SIGTERM` to the group, waits again, and sends `SIGKILL`. On Windows both steps end the job.
+
+With `max_restarts` above zero the client spawns the server again when it exits on its own. A request that waited during the exit fails with `error.Closed`. The client re-issues idempotent requests, see [Client Guide](Client-Guide).
+
 ## Streamable HTTP
 
 The server accepts `POST` on one path, `/mcp` by default<sup>[3](#ref-3)</sup>. It answers with `application/json` for a plain result, or with `text/event-stream` when the request produced notifications or is long-lived.

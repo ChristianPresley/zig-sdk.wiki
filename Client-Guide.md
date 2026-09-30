@@ -51,6 +51,7 @@ const raw = try client.requestAs(arena, MyResult, "server/discover", params, .{}
 - `on_progress`, `on_log` and `on_notification`: callbacks for the notifications on the request stream.
 - `allow_input_required`: return the raw `InputRequiredResult` instead of running the hooks.
 - `allow_task`: return the `CreateTaskResult` of the Tasks extension in `Response.task` instead of waiting for the task.
+- `retry`: what to do when the stream is lost before a response byte arrived. `auto` re-issues idempotent methods with a new id, `never` does not, and `force` re-issues every method. The limit is `limits.max_lost_stream_retries` (3).
 - `diagnostics`: receives the JSON-RPC error and other findings.
 
 A JSON-RPC error becomes `error.Rpc` with the error in `diagnostics.rpc_error`. When the server rejects the protocol version with `-32022` and lists ours as supported, the client retries once<sup>[5](#ref-5)</sup>.
@@ -86,6 +87,8 @@ switch (try client.callToolOrTask(arena, "slow_compute", .{ .seconds = 5 }, .{})
 
 `listen(arena, filter, options)` opens the stream. The `on_notification` callback receives the acknowledgement and every event. The call returns when the server closes the stream, or with `error.Canceled` when the cancel token fires.
 
+A lost stream ends the call with `error.Closed`. Pass `.retry = .force` to open the stream again with a new id, for example after the stdio client restarted the server process<sup>[7](#ref-7)</sup>.
+
 ## References
 
 1. <a name="ref-1"></a> [MCP-CLIENT-2026-07-28](Bibliography#mcp-client-2026-07-28): Client features overview.
@@ -94,3 +97,4 @@ switch (try client.callToolOrTask(arena, "slow_compute", .{ .seconds = 5 }, .{})
 4. <a name="ref-4"></a> [MCP-SEP-2243](Bibliography#mcp-sep-2243): HTTP headers derived from the message.
 5. <a name="ref-5"></a> [MCP-VERSIONING-2026-07-28](Bibliography#mcp-versioning-2026-07-28): Version negotiation.
 6. <a name="ref-6"></a> [MCP-SEP-2322](Bibliography#mcp-sep-2322): Multi round-trip requests.
+7. <a name="ref-7"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions, re-sending a listen request after a reconnection.
