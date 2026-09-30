@@ -34,7 +34,7 @@ This page describes the server library: `mcp.Server`, the request context, the h
 fn (ctx: *mcp.RequestContext, args: Args) anyerror!mcp.Outcome(mcp.CallToolResult)
 ```
 
-The SDK derives the input schema from `Args` at compile time. A `pub const json_schema` declaration in `Args` adds descriptions and header annotations<sup>[2](#ref-2)</sup>:
+The SDK derives the input schema from `Args` at compile time. A `pub const json_schema` declaration in `Args` adds descriptions, header annotations and patterns<sup>[2](#ref-2)</sup>:
 
 ```zig
 const Args = struct {
