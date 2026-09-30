@@ -41,7 +41,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | Item | State |
 | --- | --- |
 | A release of the work of milestones M7 to M11 | Open. The work is on `main`, and the changelog lists it under "Unreleased". The last release is 0.1.0. The next release is a minor release. See [Versioning](Versioning). |
-| The `fuzz` job of the nightly workflow | Open. The job fails on Zig 0.16.0. The fuzz path of the test runner of the toolchain does not compile, because it gives a `builtin.StackTrace` to `std.debug.writeStackTrace`. The other nightly jobs pass. The fuzz targets run their corpus inputs as unit tests in the CI. |
+| The `fuzz` job of the nightly workflow | In review in [pull request 7](https://github.com/ChristianPresley/zig-sdk/pull/7). On Zig 0.16.0 the fuzz path of the test runner of the toolchain does not compile, and the self-hosted backend emits no coverage table. The option `-Dfuzz` corrects both. The first fuzz runs found a use of freed memory in the HPACK decoder and integer overflows in two TLS parsers. The pull request also corrects these defects. |
 
 ## Later
 
