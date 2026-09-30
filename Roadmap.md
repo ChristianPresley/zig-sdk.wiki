@@ -24,7 +24,6 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 
 ## Open items in the client
 
-- A result cache keyed by authorization partition.
 - Icon fetching rules.
 
 ## Later

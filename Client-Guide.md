@@ -51,6 +51,7 @@ const raw = try client.requestAs(arena, MyResult, "server/discover", params, .{}
 - `on_progress`, `on_log` and `on_notification`: callbacks for the notifications on the request stream.
 - `allow_input_required`: return the raw `InputRequiredResult` instead of running the hooks.
 - `allow_task`: return the `CreateTaskResult` of the Tasks extension in `Response.task` instead of waiting for the task.
+- `cache_mode`: `default` serves a cached result when the server gave it a lifetime, `bypass` never touches the cache, `refresh` stores the fresh result. The cache is off unless `Options.cache.enabled` is set. A list-changed notification on a listen stream drops the cached lists, and `invalidateCache()` drops everything.
 - `retry`: what to do when the stream is lost before a response byte arrived. `auto` re-issues idempotent methods with a new id, `never` does not, and `force` re-issues every method. The limit is `limits.max_lost_stream_retries` (3).
 - `diagnostics`: receives the JSON-RPC error and other findings.
 
