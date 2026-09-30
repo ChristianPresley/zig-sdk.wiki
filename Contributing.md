@@ -32,6 +32,7 @@ If you send a pull request, the maintainer applies your change as a signed commi
 3. Run `zig build lint-docs` when you changed prose.
 4. Run `zig build census` when you changed the protocol types.
 5. Run `zig build gen-bibliography` when you changed the bibliography.
+6. Run `zig build gen-dictionary` when you changed a word list in `docs/dictionary/`.
 
 ## Prose
 
@@ -40,6 +41,8 @@ All prose uses the project profile of ASD-STE100 Simplified Technical English. S
 ## The wiki
 
 Edit the wiki only in a clone of the wiki repository. Commit with the same rules as the main repository. Do not use the web editor. Every page cites its sources in a References section that points to the [Bibliography](Bibliography).
+
+Before you commit a page, run `zig build lint-docs -- --strict --wiki-dir ../zig-sdk.wiki` in the main repository. The linter also checks the links between the pages and the page template. The nightly workflow runs the same check.
 
 ## Scope
 
