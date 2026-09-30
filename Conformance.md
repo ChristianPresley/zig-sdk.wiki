@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on every push and pull request. The fixtures are in `conformance/` in the repository.
+The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on every push and pull request. The fixtures are in `conformance/` in the repository. The requirement matrix maps each normative sentence of the specification to a test.
 
 **Applies to:** MCP 2026-07-28, zig-sdk 0.1.0.
 
@@ -13,9 +13,17 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 | Server, `--requirements 2026-07-28` | 37 scored | All pass. The baseline is empty. |
 | Client, `--requirements 2026-07-28` | 32 scored (7 protocol, 25 authorization) | All pass. The baseline is empty. |
 | Not scored: Tasks extension | 10 | All functional checks pass. The check `wire-schema-valid` fails in each scenario, see below. |
-| Not scored: authorization extensions | 6 | Fail. Client credentials, DPoP and workload identity are out of scope. |
+| Not scored: authorization extensions | 6 | 3 pass: `auth/client-credentials-jwt`, `auth/client-credentials-basic` and `auth/enterprise-managed-authorization`. 3 fail: DPoP and workload identity are out of scope. |
 
 The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for every scenario that creates a task. The suite does not score these scenarios. See [Tasks Extension](Tasks-Extension).
+
+The `--requirements 2026-07-28` run of the client includes the six scenarios for the authorization extensions. The fixture client uses `ClientCredentials` for the two client credentials scenarios and `EnterpriseClient` for the enterprise-managed authorization scenario. The scenarios `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer` fail, because the SDK does not provide DPoP or workload identity federation. The baseline stays empty, because the suite does not score these scenarios. See [Authorization](Authorization).
+
+To run one extension scenario alone, use `--scenario` with `--spec-version 2026-07-28 --force` instead of `--requirements`. The suite does not accept `--requirements` together with these options. Without `--force`, the suite skips an extension scenario:
+
+```bash
+npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --scenario auth/enterprise-managed-authorization --spec-version 2026-07-28 --force
+```
 
 ## Interoperability of the gRPC binding
 
@@ -37,6 +45,31 @@ npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 server --url http://1
 npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --requirements 2026-07-28 --expected-failures conformance/expected-failures-client.yml
 ```
 
+## Requirement matrix
+
+The requirement matrix maps each normative sentence of the specification to a test. A normative sentence has a key word of RFC 2119<sup>[2](#ref-2)</sup> in uppercase. The matrix is the generated file `docs/generated/conformance-matrix.md` in the repository. The sentences come from the source pages of the specification at a fixed commit<sup>[3](#ref-3)</sup>.
+
+Each sentence has one status:
+
+| Status | Meaning |
+| --- | --- |
+| tested | A Zig test or a scenario of the conformance suite checks the sentence. |
+| n/a | The sentence does not apply to the SDK. Examples are rules for earlier protocol versions and rules for an authorization server. |
+| app | The application that uses the SDK must do it. Examples are user consent, the user interface and the policy of a tool. The reason names the hook or the option that the SDK gives. |
+| gap | No test checks the sentence yet. The reason tells whether the behavior is partial or missing. |
+
+On 2026-09-30, the matrix had 733 sentences: 417 tested, 76 n/a, 196 app and 44 gaps. Of the 393 sentences with the key words "MUST" and "MUST NOT", 26 were gaps. The summary of the matrix file has the current numbers by keyword and the reason of each gap.
+
+### How the matrix is made
+
+1. `zig build extract-requirements` reads the specification pages in `test/fixtures/mcp_spec_2026_07_28/`. It writes each normative sentence to `docs/spec/requirements.zon` with a stable id, the key word and the party.
+2. The file `docs/spec/requirement_tests.zon` maps each id to tests, or to a status with a reason. We keep this file by hand.
+3. `zig build spec-matrix` checks this file and writes the matrix. It fails when a sentence has no entry, when an id is stale or when a test does not exist.
+
+The CI job `fmt-lint` runs both steps with `--check`. Thus a change to the specification pages or to a test name needs a change to `docs/spec/requirement_tests.zon`.
+
+The extraction uses the prose pages of the specification. It does not read the comments of `schema.ts` or the changelog page.
+
 ## Tier statement
 
 The suite defines conformance tiers. Tier 1 as the suite defines it today requires revision 2025-11-25 as well. This SDK obeys revision 2026-07-28 only, so it does not claim Tier 1. It publishes the score of the `--requirements 2026-07-28` run instead.
@@ -48,3 +81,5 @@ The suite defines conformance tiers. Tier 1 as the suite defines it today requir
 ## References
 
 1. <a name="ref-1"></a> [MCP-CONFORMANCE](Bibliography#mcp-conformance): The MCP conformance test suite.
+2. <a name="ref-2"></a> [RFC2119](Bibliography#rfc2119): "Key words for use in RFCs to Indicate Requirement Levels".
+3. <a name="ref-3"></a> [MCP-SPEC-SOURCE-2026-07-28](Bibliography#mcp-spec-source-2026-07-28): The source pages of the specification at the vendored commit.
