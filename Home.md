@@ -1,10 +1,10 @@
 # zig-sdk
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and three transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
 
 ## What the SDK gives you
 

@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. Dates are not promised.
 
-**Applies to:** zig-sdk 0.0.1 (unreleased).
+**Applies to:** zig-sdk 0.1.0.
 
 ## Milestones
 

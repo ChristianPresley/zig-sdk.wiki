@@ -1,10 +1,10 @@
 # Transports
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, HTTPS through its own TLS 1.3 server and client, an in-memory link for tests, and a gRPC binding.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
 
 ## stdio
 

@@ -13,10 +13,14 @@
 - [Tasks Extension](Tasks-Extension)
 - [Conformance](Conformance)
 - [Examples](Examples)
+- [Interoperability](Interoperability)
 - [Threat Model](Threat-Model)
+- [Limits and Security](Limits-and-Security)
+- [Deprecated Features](Deprecated-Features)
 - [Roadmap](Roadmap)
 - [Versioning](Versioning)
 - [Contributing](Contributing)
+- [FAQ](FAQ)
 
 **Writing**
 

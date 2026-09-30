@@ -1,10 +1,10 @@
 # Transport gRPC
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 The gRPC binding is a custom transport under the custom transport rules of the specification<sup>[1](#ref-1)</sup>. It keeps the JSON-RPC message format, the request patterns and the per-request metadata. This page is the normative description of the binding. The SDK provides protobuf, HPACK, HTTP/2 and gRPC itself, with no dependency.
 
-**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.0.1 (unreleased).
+**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.1.0.
 
 ## The service
 

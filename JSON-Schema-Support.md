@@ -1,10 +1,10 @@
 # JSON Schema Support
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 Tool input and output schemas are JSON Schema 2020-12<sup>[1](#ref-1)</sup>. The SDK validates tool arguments and structured output with its own validator in `src/mcp/schema/validator.zig`. The validator has no regular expression engine, so it evaluates a subset of the vocabulary.
 
-**Applies to:** JSON Schema 2020-12, zig-sdk 0.0.1 (unreleased).
+**Applies to:** JSON Schema 2020-12, zig-sdk 0.1.0.
 
 ## Supported keywords
 

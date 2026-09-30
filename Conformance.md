@@ -1,10 +1,10 @@
 # Conformance
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on every push and pull request. The fixtures are in `conformance/` in the repository.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.0.1 (unreleased).
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0.
 
 ## Results
 

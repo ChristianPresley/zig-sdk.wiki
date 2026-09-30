@@ -1,10 +1,10 @@
 # Client Guide
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 This page describes the client library: `mcp.Client`, the transports, the hooks and the request options. The client obeys the client part of the specification<sup>[1](#ref-1)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
 
 ## Create a client
 

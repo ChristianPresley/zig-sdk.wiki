@@ -1,10 +1,10 @@
 # Examples
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
 The `examples/` directory has small programs for each transport. `zig build examples` builds all of them into `zig-out/bin/`. Each program is one file with a usage line at its top.
 
-**Applies to:** zig-sdk 0.0.1 (unreleased).
+**Applies to:** zig-sdk 0.1.0.
 
 ## The programs
 
