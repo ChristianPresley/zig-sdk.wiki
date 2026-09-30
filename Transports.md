@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, HTTPS through its own TLS 1.3 server and client, an in-memory link for tests, and a gRPC binding. This page compares the transports and links to the page of each one.
+A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding and a Unix socket transport. This page compares the transports and links to the page of each one.
 
 **Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
 
@@ -14,6 +14,7 @@ A transport carries JSON-RPC messages between a client and a server. Revision 20
 | Streamable HTTP | `mcp.transport.http.Server` | `mcp.transport.HttpClient` | [Transport Streamable HTTP](Transport-Streamable-HTTP) |
 | HTTPS | The HTTP server with the `tls` option | The HTTP client with an `https` URL | [TLS and Certificates](TLS-and-Certificates) |
 | gRPC | `mcp_grpc.Server` | `mcp_grpc.Channel` | [Transport gRPC](Transport-gRPC) |
+| Unix socket | `mcp.transport.unix.Server` | `mcp.transport.unix.Client.connect` | [Transport Unix Socket](Transport-Unix-Socket) |
 | In-memory | `mcp.transport.memory.Harness` | `mcp.transport.memory.ClientLink` | This page |
 
 All transports give the same messages to the server engine. A handler does not know which transport carries its request.
@@ -44,6 +45,10 @@ The gRPC binding is a custom transport under the rules of the specification for 
 - Metadata mirrors the HTTP headers in lowercase: `mcp-protocol-version`, `mcp-method`, `mcp-name`, `mcp-param-*` and `authorization`.
 
 The binding is in the module `mcp_grpc`, with its own protobuf, HPACK, HTTP/2 and gRPC layers. See [Transport gRPC](Transport-gRPC) for the normative description, the errors and the limits.
+
+## Unix socket
+
+The Unix socket transport is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the stdio framing on a stream socket at a file system path. The server accepts many connections, and each connection behaves as one stdio peer. The server sets the mode `0600` on the socket file. See [Transport Unix Socket](Transport-Unix-Socket).
 
 ## References
 
