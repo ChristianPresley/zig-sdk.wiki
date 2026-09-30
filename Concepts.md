@@ -41,7 +41,7 @@ The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<
 
 ## Transports
 
-A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. The SDK also has a gRPC binding as a custom transport<sup>[8](#ref-8)</sup>. See [Transports](Transports).
+A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. The SDK also has a gRPC binding and a Unix socket transport as custom transports<sup>[8](#ref-8)</sup>. See [Transports](Transports).
 
 ## References
 
