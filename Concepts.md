@@ -1,0 +1,55 @@
+# Concepts
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+
+This page explains the protocol model of MCP revision 2026-07-28 and the words this wiki uses for it. The revision made the protocol stateless<sup>[1](#ref-1)</sup>. Each request carries everything the server needs.
+
+**Applies to:** MCP 2026-07-28.
+
+## Messages
+
+MCP uses JSON-RPC 2.0 messages<sup>[2](#ref-2)</sup>. A request has an `id` that is a string or an integer. A notification has no `id`. The SDK echoes each `id` byte for byte, also for integers that are larger than 64 bits.
+
+There is no `initialize` handshake and there are no sessions in this revision<sup>[3](#ref-3)</sup>. A client learns the server capabilities with the `server/discover` request.
+
+## Request metadata
+
+Every request carries a `_meta` object with two mandatory fields<sup>[4](#ref-4)</sup>:
+
+- `io.modelcontextprotocol/protocolVersion`: the revision the client speaks.
+- `io.modelcontextprotocol/clientCapabilities`: the capabilities of the client.
+
+A request without these fields gets the error `-32602`. A request with a revision the server does not speak gets the error `-32022`. The error data lists the supported revisions. A tool that needs a client capability the client did not declare gets the error `-32021`.
+
+## Results
+
+Every result carries `resultType`. The value `complete` means the request is done. The value `input_required` means the server needs input from the client before it can complete the request. The SDK treats a result without `resultType` as `complete`, and it counts this as a violation in the diagnostics.
+
+## Multi round-trip requests
+
+A server cannot send requests to a client in this revision. When a tool needs input, the server answers with `resultType: "input_required"` and a set of input requests<sup>[5](#ref-5)</sup>. The client answers each input request and sends the original request again with a new `id`, the answers and the opaque `requestState`.
+
+The SDK seals `requestState` with AES-256-GCM, because the client can change it. A changed or expired state gets the error `-32602`.
+
+## Subscriptions
+
+A client opens one long-lived `subscriptions/listen` request and tells which events it wants<sup>[6](#ref-6)</sup>. The server first acknowledges the subscription, then sends events as notifications on the same stream. Every event carries the subscription id.
+
+## Caching
+
+The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<sup>[7](#ref-7)</sup>. The SDK stamps both. The default is no caching (`ttlMs: 0`, `cacheScope: "private"`).
+
+## Transports
+
+A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. A gRPC binding is planned as a custom transport<sup>[8](#ref-8)</sup>. See [Transports](Transports).
+
+## References
+
+1. <a name="ref-1"></a> [MCP-CHANGELOG-2026-07-28](Bibliography#mcp-changelog-2026-07-28): Key changes of revision 2026-07-28.
+2. <a name="ref-2"></a> [JSONRPC2](Bibliography#jsonrpc2): JSON-RPC 2.0 Specification.
+3. <a name="ref-3"></a> [MCP-LIFECYCLE-2026-07-28](Bibliography#mcp-lifecycle-2026-07-28): Lifecycle in revision 2026-07-28.
+4. <a name="ref-4"></a> [MCP-BASIC-2026-07-28](Bibliography#mcp-basic-2026-07-28): Base protocol.
+5. <a name="ref-5"></a> [MCP-MRTR-2026-07-28](Bibliography#mcp-mrtr-2026-07-28): Multi round-trip requests.
+6. <a name="ref-6"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions.
+7. <a name="ref-7"></a> [MCP-CACHING-2026-07-28](Bibliography#mcp-caching-2026-07-28): Caching.
+8. <a name="ref-8"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, including custom transports.

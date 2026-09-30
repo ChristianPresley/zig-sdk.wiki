@@ -1,0 +1,131 @@
+# Server Guide
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+
+This page describes the server library: `mcp.Server`, the request context, the handlers and the options. The server obeys the server part of the specification<sup>[1](#ref-1)</sup>.
+
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
+
+## Create a server
+
+`mcp.Server.init(gpa, io, options)` creates a server. The important options are:
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `info` | Name and version of the server. | Mandatory. |
+| `instructions` | Text for the model. | None. |
+| `capabilities` | Server capabilities. The SDK sets `tools`, `resources` and `prompts` when you register the first item. | Empty. |
+| `mrtr` | Which input kinds the server can ask for: `elicitation`, `sampling`, `sampling_tools`, `roots`. | All off. |
+| `request_state` | `sealed_ephemeral` seals the multi round-trip state with AES-256-GCM. `unprotected` sends it as is. | `sealed_ephemeral`. |
+| `invalid_args_policy` | `tool_error` returns a tool result with `isError`. `rpc_error` returns `-32602`. | `tool_error`. |
+| `structured_text_mirror` | Add a text block with the serialized `structuredContent` when the handler gave none. | On. |
+| `allow_unsupported_schema_keywords` | Accept schema keywords the validator does not evaluate. | Off. |
+| `limits` | Sizes, counts and durations. See [Limits](#limits). | The defaults in `Limits.zig`. |
+
+## Tools
+
+`addTool(def, handler)` registers a tool. The handler has this signature:
+
+```zig
+fn (ctx: *mcp.RequestContext, args: Args) anyerror!mcp.Outcome(mcp.CallToolResult)
+```
+
+The SDK derives the input schema from `Args` at compile time. A `pub const json_schema` declaration in `Args` adds descriptions and header annotations<sup>[2](#ref-2)</sup>:
+
+```zig
+const Args = struct {
+    region: []const u8,
+    priority: ?i64 = null,
+    pub const json_schema = .{
+        .description = "Where to run.",
+        .fields = .{ .region = .{ .header = "Region" } },
+    };
+};
+```
+
+`addToolJson(def, handler)` registers a tool with a JSON Schema text and a handler that receives the raw `std.json.Value`. The server compiles every schema at registration and rejects unsupported keywords and remote references. See [JSON Schema Support](JSON-Schema-Support).
+
+The server validates the arguments of every call against the input schema before the handler runs<sup>[3](#ref-3)</sup>. A violation follows `invalid_args_policy`. When a tool declares an output schema, the server validates `structuredContent` and answers `-32603` on a mismatch.
+
+A handler that returns an error gives a tool result with `isError: true`. `error.Canceled` and `error.OutOfMemory` stop the request. `ctx.setError` sends a JSON-RPC error.
+
+`requires_client` in the definition names the client capabilities the tool needs. The server answers `-32021` before the handler runs when the client did not declare them.
+
+## Resources and prompts
+
+- `addResource(def, handler)` registers a resource with a fixed URI.
+- `addResourceTemplate(def, handler)` registers an RFC 6570 template<sup>[4](#ref-4)</sup>. The handler receives the matched variables.
+- `addPrompt(def, handler)` registers a prompt. The handler receives the arguments as a string map.
+- `setCompletionHandler(handler)` answers `completion/complete`. The server limits the values to 100.
+
+A read of an unknown resource answers `-32602` with the URI in the error data<sup>[5](#ref-5)</sup>.
+
+## The request context
+
+Every handler receives `*mcp.RequestContext`. It gives you:
+
+- `arena`: memory that lives until the response is sent.
+- `io` and `gpa`.
+- `checkCancel()`: returns `error.Canceled` when the client cancelled the request.
+- `progress(value, total, message)`: sends a progress notification when the request has a progress token.
+- `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`.
+- `hasClientCapability(path)` and `requireClientCapability(path)`.
+- `elicitResponse(key)`, `sampleResponse(key)`, `rootsResponse(key)` and `state(T)` for multi round-trip requests.
+
+## Multi round-trip requests
+
+A handler that needs input returns `.input_required` with an `InputRequired` builder:
+
+```zig
+fn askName(ctx: *mcp.RequestContext, args: std.json.Value) anyerror!mcp.Outcome(mcp.CallToolResult) {
+    if (try ctx.elicitResponse("user_name")) |resp| {
+        const name = mcp.json.getString(resp.content.?, "name") orelse "?";
+        return .{ .complete = try mcp.CallToolResult.text(ctx.arena, "hello {s}", .{name}) };
+    }
+    var ir: mcp.InputRequired = .init(ctx.arena);
+    try ir.elicitForm("user_name", "What is your name?", try mcp.InputRequired.stringSchema(ctx.arena, "name", null, true));
+    try ir.setStateFmt("{{\"round\":{d}}}", .{1});
+    return .{ .input_required = ir };
+}
+```
+
+The server only sends input kinds that `options.mrtr` allows and that the client declared<sup>[6](#ref-6)</sup>. Only `tools/call`, `resources/read` and `prompts/get` can answer with `input_required`.
+
+## Subscriptions
+
+The server answers `subscriptions/listen` with an acknowledgement first, then with events. It honours the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server shuts down, the stream ends with a result and, on stdio, a cancellation notification.
+
+## Errors
+
+| Situation | Error |
+| --- | --- |
+| Text that is not JSON | `-32700` |
+| A message that is not JSON-RPC | `-32600` |
+| `initialize` or an unknown method | `-32601` |
+| Missing `_meta` fields, unknown tool, unknown resource | `-32602` |
+| A handler failure that is not a tool error | `-32603` |
+| Header and body mismatch on HTTP | `-32020` |
+| Missing client capability | `-32021` |
+| Unsupported protocol version | `-32022` |
+
+The SDK never sends `-32002` or `-32042`. Those codes belong to older revisions<sup>[7](#ref-7)</sup>.
+
+## Limits
+
+`Limits.zig` has every size, count and duration with a documented overflow behaviour. Some examples:
+
+- A stdio line is at most 16 MiB.
+- An HTTP body is at most 4 MiB.
+- A page has 100 items.
+- Request state lives 600 seconds.
+- The schema validator evaluates at most 100 000 subschemas per instance.
+
+## References
+
+1. <a name="ref-1"></a> [MCP-SERVER-2026-07-28](Bibliography#mcp-server-2026-07-28): Server features overview.
+2. <a name="ref-2"></a> [MCP-SEP-2243](Bibliography#mcp-sep-2243): Custom headers from tool parameters.
+3. <a name="ref-3"></a> [MCP-TOOLS-2026-07-28](Bibliography#mcp-tools-2026-07-28): Tools.
+4. <a name="ref-4"></a> [RFC6570](Bibliography#rfc6570): URI Template.
+5. <a name="ref-5"></a> [MCP-RESOURCES-2026-07-28](Bibliography#mcp-resources-2026-07-28): Resources.
+6. <a name="ref-6"></a> [MCP-MRTR-2026-07-28](Bibliography#mcp-mrtr-2026-07-28): Multi round-trip requests.
+7. <a name="ref-7"></a> [MCP-CHANGELOG-2026-07-28](Bibliography#mcp-changelog-2026-07-28): Key changes of revision 2026-07-28.

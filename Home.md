@@ -1,1 +1,46 @@
-Welcome to the zig-sdk wiki!
+# zig-sdk
+
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+
+zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and three transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
+
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.0.1 (unreleased).
+
+## What the SDK gives you
+
+| Part | State |
+| --- | --- |
+| Protocol types for the full 2026-07-28 schema | Done. Tested against the official example fixtures. |
+| Server engine: tools, resources, resource templates, prompts, completion, pagination | Done. |
+| Multi round-trip requests with sealed request state | Done. |
+| Subscriptions (`subscriptions/listen`) | Done. |
+| JSON Schema 2020-12 validation of tool arguments and structured output | Done. A subset without regular expressions. |
+| stdio transport (server and client) | Done. |
+| Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
+| TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |
+| TLS 1.3 client | Planned. |
+| Client with in-memory, stdio and Streamable HTTP transports | Done. |
+| OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
+| Authorization helpers for resource servers | Planned. |
+| gRPC transport (JSON-RPC tunnel over HTTP/2) | Planned. |
+| Tasks extension | Planned. |
+
+## Where to start
+
+- [Getting Started](Getting-Started) tells you how to add the SDK to a Zig project and run the first server.
+- [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
+- [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
+- [Transports](Transports) describes stdio, Streamable HTTP, HTTPS and the planned gRPC binding.
+- [Conformance](Conformance) shows the results of the official conformance suite.
+- [Roadmap](Roadmap) lists the milestones.
+
+## How the wiki is written
+
+Every page uses the project profile of ASD-STE100 Simplified Technical English<sup>[4](#ref-4)</sup>. See the [Style Guide](Style-Guide-STE) and the [Dictionary](Dictionary). Every page cites its sources with numbered references that point to the [Bibliography](Bibliography).
+
+## References
+
+1. <a name="ref-1"></a> [MCP-SPEC-2026-07-28](Bibliography#mcp-spec-2026-07-28): Model Context Protocol Specification 2026-07-28.
+2. <a name="ref-2"></a> [ZIG-0.16-RELNOTES](Bibliography#zig-016-relnotes): Zig 0.16.0 release notes.
+3. <a name="ref-3"></a> [MCP-VERSIONING-2026-07-28](Bibliography#mcp-versioning-2026-07-28): Versioning of the specification.
+4. <a name="ref-4"></a> [STE100](Bibliography#ste100): ASD-STE100 Simplified Technical English, Issue 9.

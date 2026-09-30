@@ -1,0 +1,51 @@
+# Contributing
+
+<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.0.1 -->
+
+This page tells you how the project accepts changes. The repository file `CONTRIBUTING.md` has the same rules.
+
+**Applies to:** the repository and this wiki.
+
+## Rules for commits
+
+- Every commit is GPG-signed by the maintainer, Christian Presley<sup>[1](#ref-1)</sup>.
+- The maintainer is the only author and the only committer.
+- Commit messages have no attribution trailer. The `commit-msg` hook rejects them.
+- The subject follows Conventional Commits: `type(scope): description`. The types are feat, fix, docs, style, refactor, perf, test, build, ci, chore and revert.
+- The body has one line for each changed file: `path: what changed`. The hook and the `commit-policy` CI job check this.
+- Merges happen on the maintainer's computer with `git merge --ff-only`. The GitHub web interface is not used for merges<sup>[2](#ref-2)</sup>.
+- Pull request descriptions do not carry a generator or attribution line.
+
+If you send a pull request, the maintainer applies your change as a signed commit and credits you in `CHANGELOG.md`.
+
+## Steps: set up the repository
+
+1. Install Zig 0.16.0.
+2. Clone the repository.
+3. Run `git config core.hooksPath .githooks`.
+4. Run `zig build test`.
+
+## Steps: before you send a change
+
+1. Run `zig build fmt`.
+2. Run `zig build test`.
+3. Run `zig build lint-docs` when you changed prose.
+4. Run `zig build census` when you changed the protocol types.
+5. Run `zig build gen-bibliography` when you changed the bibliography.
+
+## Prose
+
+All prose uses the project profile of ASD-STE100 Simplified Technical English. See the [Style Guide](Style-Guide-STE) and the [Dictionary](Dictionary).
+
+## The wiki
+
+Edit the wiki only in a clone of the wiki repository. Commit with the same rules as the main repository. Do not use the web editor. Every page cites its sources in a References section that points to the [Bibliography](Bibliography).
+
+## Scope
+
+The SDK obeys MCP specification revision 2026-07-28 only. Changes that add behaviour from older revisions are not accepted.
+
+## References
+
+1. <a name="ref-1"></a> [GH-SIGNED-COMMITS](Bibliography#gh-signed-commits): About commit signature verification.
+2. <a name="ref-2"></a> [GH-COAUTHORS](Bibliography#gh-coauthors): Why web merges add a second committer.
