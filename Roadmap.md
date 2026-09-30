@@ -15,7 +15,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M2 Streamable HTTP server and schema | HTTP server, header mirroring, SSE, JSON Schema validator, conformance server | Done |
 | M3 TLS server | TLS 1.3 server, HTTPS, PEM and DER, interop tests | Done |
 | M4 Client | Client core, multi round-trip driver, stdio and HTTP clients, conformance client | Done |
-| M5 Authorization | OAuth 2.1 client | Done for the client. Resource server helpers are open. |
+| M5 Authorization | OAuth 2.1 client and resource server helpers | Done |
 | M6 Templates, hardening, v0.1.0 | Threat model page, nightly workflow, release workflow, consumer example, wiki pages | In progress |
 | M7 Tasks extension, v0.2.0 | The `mcp_tasks` module for the Tasks extension | Open |
 | M8 TLS client, v0.3.0 | TLS 1.3 client with ALPN and client certificates, certificate chain verification | Open |
