@@ -1,6 +1,6 @@
 # Glossary
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page defines the terms the wiki uses. The [Dictionary](Dictionary) lists the approved technical words. The specification defines the protocol terms<sup>[1](#ref-1)</sup>.
 

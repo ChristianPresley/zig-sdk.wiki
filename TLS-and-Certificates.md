@@ -1,10 +1,10 @@
 # TLS and Certificates
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primitives of the Zig standard library and obey RFC 8446<sup>[1](#ref-1)</sup>. There is no dependency on OpenSSL or on another library. The standard library has a TLS client but no server, and its client has no ALPN and no client certificates.
 
-**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA and RSA-PSS certificate keys, X25519MLKEM768, AEGIS, record padding, certificate_authorities, the chain checks of [Certificate checks](#certificate-checks-of-the-client-and-the-server), name constraints and revocation: the zig-sdk release after 0.1.0.
+**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA and RSA-PSS certificate keys, X25519MLKEM768, AEGIS, record padding, certificate_authorities, the chain checks of [Certificate checks](#certificate-checks-of-the-client-and-the-server), name constraints and revocation: zig-sdk 0.2.0.
 
 ## What the server and the client support
 

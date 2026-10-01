@@ -1,6 +1,6 @@
 # Conformance
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on every push and pull request. The fixtures are in `conformance/` in the repository. The requirement matrix maps each normative sentence of the specification to a test.
 
@@ -40,6 +40,8 @@ npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zi
 
 The `authorization` command of the suite tests an authorization server. The CI job `conformance` runs it against the fixture `mcp-conformance-authorization-server`, which is the authorization server of the SDK with one pre-registered public client. The fixture approves each request for one test user. The suite prints the authorization URL and waits for a browser, so the CI job opens the URL with `curl -L`. The redirect then goes to the callback of the suite.
 
+To run the scenarios on your computer, build the fixture with `zig build conformance-authorization-server`. Start it with `./zig-out/bin/mcp-conformance-authorization-server --port 3100`. Then run the suite, and open the authorization URL that it prints:
+
 ```bash
 npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 authorization --url http://127.0.0.1:3100 --client-id conformance-client --port 3101
 ```
@@ -75,11 +77,11 @@ Each sentence has one status:
 | Status | Meaning |
 | --- | --- |
 | tested | A Zig test or a scenario of the conformance suite checks the sentence. |
-| n/a | The sentence does not apply to the SDK. Examples are rules for earlier protocol versions and rules for an authorization server. |
+| n/a | The sentence does not apply to the SDK. Examples are rules for earlier protocol versions and rules for a proxy or an intermediary. |
 | app | The application that uses the SDK must do it. Examples are user consent, the user interface and the policy of a tool. The reason names the hook or the option that the SDK gives. |
 | gap | No test checks the sentence yet. The reason tells whether the behavior is partial or missing. |
 
-On 2026-09-30, after the gap fixes, the matrix had 733 sentences: 462 tested, 76 n/a, 195 app and 0 gaps. 393 sentences have the key words "MUST" and "MUST NOT". Of these, 285 have a test, and 108 have a reason for the status n/a or app. No "MUST" or "MUST NOT" sentence is a gap. The summary of the matrix file `docs/generated/conformance-matrix.md` has the current numbers by keyword and by page.
+In release 0.2.0, the matrix has 733 sentences: 488 tested, 50 n/a, 195 app and 0 gaps. 393 sentences have the key words "MUST" and "MUST NOT". Of these, 299 have a test, and 94 have a reason for the status n/a or app. The obligations of an authorization server map to the tests of `AuthorizationServer` and to the authorization server scenarios. No "MUST" or "MUST NOT" sentence is a gap. The summary of the matrix file `docs/generated/conformance-matrix.md` has the current numbers by keyword and by page.
 
 ### How the matrix is made
 

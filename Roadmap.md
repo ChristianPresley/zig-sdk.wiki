@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates.
 
-**Applies to:** zig-sdk 0.1.0 and the release after 0.1.0.
+**Applies to:** zig-sdk 0.1.0 and 0.2.0.
 
 ## Milestones
 
@@ -41,7 +41,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 
 | Item | State |
 | --- | --- |
-| A release of the work of milestones M7 to M11 | Open. The work is on `main`, and the changelog lists it under "Unreleased". The last release is 0.1.0. The next release is a minor release. See [Versioning](Versioning). |
+| A release of the work of milestones M7 to M12 | Done. Release [0.2.0](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.2.0) has it. See [Release Notes](Release-Notes). |
 | The `fuzz` job of the nightly workflow | Done in [pull request 7](https://github.com/ChristianPresley/zig-sdk/pull/7). On Zig 0.16.0 the fuzz path of the test runner of the toolchain does not compile, and the self-hosted backend emits no coverage table. The option `-Dfuzz` corrects both, and the job fuzzes with coverage. The first fuzz runs found a use of freed memory in the HPACK decoder and integer overflows in two TLS parsers. The same pull request corrects these defects. |
 | The protection of the Unix socket on Windows | Done in [pull request 8](https://github.com/ChristianPresley/zig-sdk/pull/8). The socket file has an access control list that allows access only to the user of the process. |
 | The directory check and the protected move of the Unix socket | Done in [pull request 9](https://github.com/ChristianPresley/zig-sdk/pull/9). The server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path after it applies the protection. |
@@ -52,15 +52,15 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 
 | Item | State | Page |
 | --- | --- | --- |
-| DPoP-bound tokens (RFC 9449) in the clients and the resource server | Done. The conformance scenarios `auth/dpop` and `auth/dpop-nonce` pass. | [Authorization](Authorization#use-dpop-bound-tokens) |
-| Workload identity federation in the client, and the validation of workload JWTs | Done. The conformance scenario `auth/wif-jwt-bearer` passes. | [Authorization](Authorization#use-workload-identity-federation) |
-| The CI runs each scenario that the conformance suite does not score, with a baseline for each check | Done | [Conformance](Conformance#unscored-scenarios-in-ci) |
+| DPoP-bound tokens (RFC 9449) in the clients and the resource server | Done in [pull request 10](https://github.com/ChristianPresley/zig-sdk/pull/10). The conformance scenarios `auth/dpop` and `auth/dpop-nonce` pass. | [Authorization](Authorization#use-dpop-bound-tokens) |
+| Workload identity federation in the client, and the validation of workload JWTs | Done in [pull request 10](https://github.com/ChristianPresley/zig-sdk/pull/10). The conformance scenario `auth/wif-jwt-bearer` passes. | [Authorization](Authorization#use-workload-identity-federation) |
+| The CI runs each scenario that the conformance suite does not score, with a baseline for each check | Done in [pull request 10](https://github.com/ChristianPresley/zig-sdk/pull/10) | [Conformance](Conformance#unscored-scenarios-in-ci) |
 | The cipher suites `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512` as an option in the TLS client and server | Done in [pull request 12](https://github.com/ChristianPresley/zig-sdk/pull/12). The suites are off by default. | [TLS and Certificates](TLS-and-Certificates#aegis-cipher-suites) |
 | Record padding in the TLS client and server | Done in [pull request 12](https://github.com/ChristianPresley/zig-sdk/pull/12) | [TLS and Certificates](TLS-and-Certificates#record-padding) |
 | The `certificate_authorities` extension in the TLS client and server | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13) | [TLS and Certificates](TLS-and-Certificates#the-certificate_authorities-extension) |
 | Certificate revocation and name constraints in the TLS client | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13). The SDK checks CRLs from the application and OCSP staples. It does not fetch revocation data from the network. The server also checks client certificates. | [TLS and Certificates](TLS-and-Certificates#revocation) |
 | Signatures with RSA-PSS keys (`id-RSASSA-PSS`) | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13) | [TLS and Certificates](TLS-and-Certificates#rsa-pss-keys) |
-| A security review of the TLS code | Open | [TLS and Certificates](TLS-and-Certificates) |
+| A security review of the TLS code | The project did the internal review in [pull request 17](https://github.com/ChristianPresley/zig-sdk/pull/17). The file `docs/security/tls-review.md` has its findings and their fixes. An external review is open: it needs an independent third party, and the project cannot do it itself. | [Threat Model](Threat-Model#not-covered-yet) |
 | A gRPC binding with the typed messages of the Google Cloud proto files | Done in [pull request 18](https://github.com/ChristianPresley/zig-sdk/pull/18). The server serves the typed service next to the tunnel. The messages cannot carry some parts of MCP, see the gaps on the page. | [Transport gRPC](Transport-gRPC#the-typed-binding) |
 | A custom transport on RFC 6455 connections (`WebSocket`) | Done in [pull request 14](https://github.com/ChristianPresley/zig-sdk/pull/14) | [Transport WebSocket](Transport-WebSocket) |
 | Rate limits per principal for tools and logging | Done in [pull request 11](https://github.com/ChristianPresley/zig-sdk/pull/11). The limits are off by default. | [Limits and Security](Limits-and-Security#rate-limits) |

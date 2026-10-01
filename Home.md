@@ -1,10 +1,10 @@
 # zig-sdk
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and four transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The rows that name a later release apply to the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The rows that name version 0.2.0 apply to zig-sdk 0.2.0 and later.
 
 ## What the SDK gives you
 
@@ -14,29 +14,29 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Server engine: tools, resources, resource templates, prompts, completion, pagination | Done. |
 | Multi round-trip requests with sealed request state | Done. |
 | Subscriptions (`subscriptions/listen`) | Done. |
-| JSON Schema 2020-12 validation of tool arguments and structured output | Done. Version 0.1.0 has a subset. The release after 0.1.0 has all keywords of 2020-12. The JSON Schema Test Suite checks it. Remote references and custom meta-schemas stay out. See [JSON Schema Support](JSON-Schema-Support). |
+| JSON Schema 2020-12 validation of tool arguments and structured output | Done. Version 0.1.0 has a subset. Version 0.2.0 has all keywords of 2020-12. The JSON Schema Test Suite checks it. Remote references and custom meta-schemas stay out. See [JSON Schema Support](JSON-Schema-Support). |
 | stdio transport (server and client) | Done. |
 | Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
 | TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |
-| RSA certificate keys and the X25519MLKEM768 hybrid key exchange | Release after 0.1.0. See [TLS and Certificates](TLS-and-Certificates). |
-| AEGIS cipher suites, record padding, RSA-PSS keys, certificate_authorities, name constraints and revocation | Release after 0.1.0. See [TLS and Certificates](TLS-and-Certificates). |
+| RSA certificate keys and the X25519MLKEM768 hybrid key exchange | Version 0.2.0. See [TLS and Certificates](TLS-and-Certificates). |
+| AEGIS cipher suites, record padding, RSA-PSS keys, certificate_authorities, name constraints and revocation | Version 0.2.0. See [TLS and Certificates](TLS-and-Certificates). |
 | TLS 1.3 client | Done. See [TLS and Certificates](TLS-and-Certificates). |
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
-| OAuth 2.1 authorization server | Release after 0.1.0. See [Authorization Server](Authorization-Server). |
-| Refresh tokens and token storage in the keychain of the host | Release after 0.1.0. See [Authorization](Authorization#store-tokens). |
-| OAuth client credentials and enterprise-managed authorization extensions | Release after 0.1.0. See [Authorization](Authorization). |
-| DPoP-bound tokens and workload identity federation (draft authorization extensions) | Release after 0.1.0. See [Authorization](Authorization). |
+| OAuth 2.1 authorization server | Version 0.2.0. See [Authorization Server](Authorization-Server). |
+| Refresh tokens and token storage in the keychain of the host | Version 0.2.0. See [Authorization](Authorization#store-tokens). |
+| OAuth client credentials and enterprise-managed authorization extensions | Version 0.2.0. See [Authorization](Authorization). |
+| DPoP-bound tokens and workload identity federation (draft authorization extensions) | Version 0.2.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
-| Typed gRPC binding of the Google Cloud proto files | Release after 0.1.0. See [Transport gRPC](Transport-gRPC#the-typed-binding). |
-| Unix socket transport (server and client) | Release after 0.1.0. See [Transport Unix Socket](Transport-Unix-Socket). |
-| WebSocket transport (server and client) | Release after 0.1.0. See [Transport WebSocket](Transport-WebSocket). |
-| Rate limits for each caller | Release after 0.1.0. See [Limits and Security](Limits-and-Security#rate-limits). |
+| Typed gRPC binding of the Google Cloud proto files | Version 0.2.0. See [Transport gRPC](Transport-gRPC#the-typed-binding). |
+| Unix socket transport (server and client) | Version 0.2.0. See [Transport Unix Socket](Transport-Unix-Socket). |
+| WebSocket transport (server and client) | Version 0.2.0. See [Transport WebSocket](Transport-WebSocket). |
+| Rate limits for each caller | Version 0.2.0. See [Limits and Security](Limits-and-Security#rate-limits). |
 | Tasks extension | Done. See [Tasks Extension](Tasks-Extension). |
-| Skills extension | Release after 0.1.0. See [Skills Extension](Skills-Extension). |
-| MCP Apps extension | Release after 0.1.0. See [Apps Extension](Apps-Extension). |
-| Client icon rules | Release after 0.1.0. See [Client Guide](Client-Guide#icons). |
+| Skills extension | Version 0.2.0. See [Skills Extension](Skills-Extension). |
+| MCP Apps extension | Version 0.2.0. See [Apps Extension](Apps-Extension). |
+| Client icon rules | Version 0.2.0. See [Client Guide](Client-Guide#icons). |
 
 ## Where to start
 
@@ -45,6 +45,8 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
 - [Transports](Transports) compares stdio, Streamable HTTP, HTTPS, the gRPC binding, the Unix socket transport and the WebSocket transport. A page for each transport describes it: [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP), [Transport gRPC](Transport-gRPC), [Transport Unix Socket](Transport-Unix-Socket) and [Transport WebSocket](Transport-WebSocket).
 - [Resource Templates](Resource-Templates) describes the URI templates of resources.
+- [Authorization](Authorization) describes the OAuth clients and the checks of a protected server. [Authorization Server](Authorization-Server) describes the authorization server.
+- [TLS and Certificates](TLS-and-Certificates) describes the TLS 1.3 server and client, and the checks of certificates.
 - [Tasks Extension](Tasks-Extension), [Skills Extension](Skills-Extension) and [Apps Extension](Apps-Extension) describe the optional extensions.
 - [API Reference](API-Reference) links the reference of each module on the documentation site.
 - [Deploy Reverse Proxy](Deploy-Reverse-Proxy) tells you how to put the HTTP server behind nginx or Caddy.

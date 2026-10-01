@@ -1,10 +1,10 @@
 # Threat Model
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 

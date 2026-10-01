@@ -1,6 +1,6 @@
 # Deprecated Features
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 Revision 2026-07-28 keeps some features of older revisions in a deprecated state<sup>[1](#ref-1)</sup>. The SDK provides them behind explicit options, off by default. The specification plans their removal not before 2027-07-28. A later SDK release then removes the options.
 

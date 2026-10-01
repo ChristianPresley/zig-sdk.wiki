@@ -1,10 +1,10 @@
 # Transport WebSocket
 
-<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The WebSocket binding carries MCP on connections of RFC 6455<sup>[1](#ref-1)</sup>. It is a custom transport under the custom transport rules of the specification<sup>[2](#ref-2)</sup>. It keeps the JSON-RPC message format, the message patterns and the metadata model of each request. This page is the normative description of the binding. The binding is in the module `mcp.transport.websocket` and has no dependency.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0.
 
 ## The connection
 

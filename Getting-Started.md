@@ -1,6 +1,6 @@
 # Getting Started
 
-<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page tells you how to add zig-sdk to a Zig project and how to run the first MCP server. You need Zig 0.16.0<sup>[1](#ref-1)</sup>. The SDK has no other dependency.
 

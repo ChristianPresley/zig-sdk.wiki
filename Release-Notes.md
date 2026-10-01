@@ -1,10 +1,50 @@
 # Release Notes
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page tells you what each release of zig-sdk contains. The source is the file `CHANGELOG.md` of the repository<sup>[1](#ref-1)</sup>. Each GitHub release has the same section of the changelog<sup>[2](#ref-2)</sup>. The [Versioning](Versioning) page tells you how the version numbers change.
 
-**Applies to:** zig-sdk 0.1.0.
+**Applies to:** zig-sdk 0.1.0 and 0.2.0.
+
+## 0.2.0 (2026-09-30)
+
+The second release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. It has the work of milestones M7 to M12. The file `CHANGELOG.md` has the full list.
+
+### Transports
+
+- The Unix socket transport, with a private directory and an owner-only socket file on POSIX and on Windows. See [Transport Unix Socket](Transport-Unix-Socket).
+- The WebSocket transport on RFC 6455 connections with the subprotocol `mcp`. See [Transport WebSocket](Transport-WebSocket).
+- The typed gRPC binding of the Google Cloud proto files, next to the JSON-RPC tunnel. See [Transport gRPC](Transport-gRPC#the-typed-binding).
+- Rate limits for each caller: tool calls and log messages. See [Limits and Security](Limits-and-Security#rate-limits).
+
+### TLS
+
+- RSA and RSA-PSS certificate keys, and the hybrid key exchange X25519MLKEM768 as the first choice.
+- The AEGIS cipher suites as an option, and record padding.
+- The certificate_authorities extension, name constraints, revocation with CRLs and OCSP stapling, and the check of the extended key usage.
+- The fixes of the internal security review. The file `docs/security/tls-review.md` lists them.
+
+See [TLS and Certificates](TLS-and-Certificates).
+
+### Authorization
+
+- The authorization extensions: client credentials, enterprise-managed authorization, DPoP-bound tokens and workload identity federation.
+- Refresh tokens, and the token storage in memory, in encrypted files or in the keychain of the host.
+- An OAuth 2.1 authorization server. See [Authorization Server](Authorization-Server).
+
+See [Authorization](Authorization).
+
+### Protocol, client and server
+
+- All keywords of JSON Schema 2020-12, with a regular expression engine that runs in linear time.
+- The Skills extension and the MCP Apps extension. See [Skills Extension](Skills-Extension) and [Apps Extension](Apps-Extension).
+- Client icon rules, default request timeouts and more checks of the client and of the server.
+
+### Tests and CI
+
+- The requirement matrix maps each normative sentence of the specification to a test or a reason. See [Conformance](Conformance#requirement-matrix).
+- The CI job `conformance` also gates the scenarios that the suite does not score, and runs the authorization server scenarios.
+- Interoperability jobs for WebSocket and for the typed gRPC binding. See [Interoperability](Interoperability).
 
 ## 0.1.0 (2026-09-30)
 

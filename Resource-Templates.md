@@ -1,6 +1,6 @@
 # Resource Templates
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 A resource template names a family of resources with one URI template<sup>[1](#ref-1)</sup>. The SDK matches the URI of a `resources/read` request against the templates and gives the variables to the handler. The template syntax is a subset of RFC 6570<sup>[2](#ref-2)</sup>. This page tells you how to register a template, which syntax the SDK accepts and how the match works.
 

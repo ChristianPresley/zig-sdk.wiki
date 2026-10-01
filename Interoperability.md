@@ -1,10 +1,10 @@
 # Interoperability
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is either the official conformance suite or a tool that the GitHub runners already have. The repository has no third-party code.
 
-**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to the zig-sdk release after 0.1.0.
+**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to zig-sdk 0.2.0.
 
 ## Protocol
 

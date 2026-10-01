@@ -1,10 +1,10 @@
 # Authorization Server
 
-<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 `mcp.auth.AuthorizationServer` is an OAuth 2.1<sup>[1](#ref-1)</sup> authorization server for MCP deployments. It issues JWT access tokens for the MCP servers of the deployment. The resource server helpers of the SDK verify these tokens with its JWK set. See [Authorization](Authorization) for the client side.
 
-**Applies to:** MCP 2026-07-28, the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.2.0.
 
 ## What the server does
 

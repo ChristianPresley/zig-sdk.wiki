@@ -1,10 +1,10 @@
 # Skills Extension
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The Skills extension lets a server publish skills together with its tools, resources and prompts<sup>[1](#ref-1)</sup>. A skill is a directory of files with a `SKILL.md` at its root<sup>[2](#ref-2)</sup>. The server serves each file as a resource, and the client reads the files with `resources/read`. The extension adds the methods `skills/list`, `skills/get` and `resources/directory/read`. The extension is optional. The server enables it with the `skills` option.
 
-**Applies to:** MCP 2026-07-28, extension `io.modelcontextprotocol/skills` (SEP-2640<sup>[3](#ref-3)</sup>), the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, extension `io.modelcontextprotocol/skills` (SEP-2640<sup>[3](#ref-3)</sup>), zig-sdk 0.2.0.
 
 ## Enable the extension
 

@@ -1,10 +1,10 @@
 # Transport Unix Socket
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The Unix socket transport carries JSON-RPC messages over a stream socket at a file system path. It is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the framing of the stdio transport<sup>[2](#ref-2)</sup>: each line is one JSON-RPC message. The transport keeps the JSON-RPC format, the message patterns and the request metadata. It is in the module `mcp.transport.unix`.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0.
 
 ## The server
 

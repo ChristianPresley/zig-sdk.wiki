@@ -1,6 +1,6 @@
 # Tasks Extension
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The Tasks extension lets a server run a long tool call in the background<sup>[1](#ref-1)</sup>. The server answers the `tools/call` with a task record instead of the tool result. The client polls the task, answers its input requests and reads the result when the task is complete. The extension is optional. The server enables it with the `tasks` option.
 

@@ -1,10 +1,10 @@
 # Apps Extension
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The MCP Apps extension lets a server give interactive views to a host<sup>[1](#ref-1)</sup>. A view is an HTML document in a `ui://` resource. A tool names its view in `_meta.ui.resourceUri`. A host that declares the extension shows the view in a sandboxed frame and sends the tool result to it. The extension is optional. The server advertises it with the `apps` option.
 
-**Applies to:** MCP 2026-07-28, extension `io.modelcontextprotocol/ui` (SEP-1865<sup>[2](#ref-2)</sup>), the zig-sdk release after 0.1.0.
+**Applies to:** MCP 2026-07-28, extension `io.modelcontextprotocol/ui` (SEP-1865<sup>[2](#ref-2)</sup>), zig-sdk 0.2.0.
 
 ## Scope
 

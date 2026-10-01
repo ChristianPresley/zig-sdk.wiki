@@ -1,6 +1,6 @@
 # Contributing
 
-<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page tells you how the project accepts changes. The repository file `CONTRIBUTING.md` has the same rules.
 

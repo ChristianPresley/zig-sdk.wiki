@@ -1,6 +1,6 @@
 # Style Guide (STE)
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 This page tells you how this project applies ASD-STE100 Simplified Technical English, Issue 9<sup>[1](#ref-1)</sup>. The standard has a copyright. This page cites its rules by number and does not copy its text. The word lists of the [Dictionary](Dictionary) are the work of this project. The repository file `docs/style/ste-profile.md` is the source of this page.
 

@@ -1,10 +1,10 @@
 # API Reference
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The API reference of the SDK is on the documentation site: <https://christianpresley.github.io/zig-sdk/>. The Zig compiler makes the reference from the doc comments of the source code<sup>[1](#ref-1)</sup>. The workflow `docs.yml` deploys the site from the last commit on `main`.
 
-**Applies to:** the zig-sdk release after 0.1.0.
+**Applies to:** zig-sdk 0.2.0.
 
 ## Modules
 

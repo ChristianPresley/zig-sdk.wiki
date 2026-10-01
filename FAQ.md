@@ -1,6 +1,6 @@
 # FAQ
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 Short answers to the questions that come up first.
 
@@ -28,19 +28,19 @@ It returns `.input_required` with an elicitation. The client answers it and send
 
 ## Does the validator support all of JSON Schema 2020-12?
 
-Yes, in the release after 0.1.0. The validator evaluates all keywords of 2020-12, also `unevaluatedProperties`, `unevaluatedItems`, `$dynamicRef` and `$id` in subschemas. `format` and the content keywords are annotations, as 2020-12 specifies. The draft 2020-12 files of the JSON Schema Test Suite run with the tests. The limits are remote references, custom meta-schemas and some regular expression features. See [JSON Schema Support](JSON-Schema-Support).
+Yes, from version 0.2.0. The validator evaluates all keywords of 2020-12, also `unevaluatedProperties`, `unevaluatedItems`, `$dynamicRef` and `$id` in subschemas. `format` and the content keywords are annotations, as 2020-12 specifies. The draft 2020-12 files of the JSON Schema Test Suite run with the tests. The limits are remote references, custom meta-schemas and some regular expression features. See [JSON Schema Support](JSON-Schema-Support).
 
 ## Does a request have a default timeout?
 
-Yes, in the release after 0.1.0. A client request without `timeout` gets `limits.request_timeout` (60 s). A longer timeout gets the upper limit `limits.max_total_timeout` (600 s). Progress notifications do not extend a timeout. A listen stream has no default timeout. See [Client Guide](Client-Guide).
+Yes, from version 0.2.0. A client request without `timeout` gets `limits.request_timeout` (60 s). A longer timeout gets the upper limit `limits.max_total_timeout` (600 s). Progress notifications do not extend a timeout. A listen stream has no default timeout. See [Client Guide](Client-Guide).
 
 ## Does the validator support regular expressions?
 
-Yes, in the release after 0.1.0. The SDK has its own engine for `pattern` and `patternProperties`, with the ECMA-262 syntax. The match time is linear in the input length. Backreferences and lookaround are not available. See [JSON Schema Support](JSON-Schema-Support).
+Yes, from version 0.2.0. The SDK has its own engine for `pattern` and `patternProperties`, with the ECMA-262 syntax. The match time is linear in the input length. Backreferences and lookaround are not available. See [JSON Schema Support](JSON-Schema-Support).
 
 ## Does the TLS code support post-quantum key exchange and RSA keys?
 
-Yes, in the release after 0.1.0. The hybrid group X25519MLKEM768 is the first choice of the default order on both sides. The server and the client accept RSA certificate keys of 2048 to 4096 bits and sign with RSA-PSS. See [TLS and Certificates](TLS-and-Certificates).
+Yes, from version 0.2.0. The hybrid group X25519MLKEM768 is the first choice of the default order on both sides. The server and the client accept RSA certificate keys of 2048 to 4096 bits and sign with RSA-PSS. See [TLS and Certificates](TLS-and-Certificates).
 
 ## Can a local client connect without HTTP?
 
