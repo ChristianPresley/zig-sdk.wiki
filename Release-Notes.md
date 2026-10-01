@@ -1,10 +1,25 @@
 # Release Notes
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
 
 This page tells you what each release of zig-sdk contains. The source is the file `CHANGELOG.md` of the repository<sup>[1](#ref-1)</sup>. Each GitHub release has the same section of the changelog<sup>[2](#ref-2)</sup>. The [Versioning](Versioning) page tells you how the version numbers change.
 
-**Applies to:** zig-sdk 0.1.0 and 0.2.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0 and 0.3.0.
+
+## 0.3.0 (2026-09-30)
+
+A minor release with fixes for the limits of release 0.2.0. It removes two fields of `mcp.Limits`, thus it changes the public API. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The file `CHANGELOG.md` has the full list. The tag is [`v0.3.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.3.0).
+
+- The Streamable HTTP server obeys `http.head_timeout` and `http.idle_timeout`. A slow client cannot keep a connection without end.
+- At a shutdown, the HTTP server closes a connection that waits for a request at once. It does not wait for the peer.
+- The servers of all transports check `json_max_depth` before the parse. A deeper message gets `-32700`.
+- The server checks `max_filter_bytes` for a `subscriptions/listen` filter.
+- The client obeys `listen_ack_timeout` on all transports. The field moved from `http` to the top level of `mcp.Limits`.
+- The HTTP client gives each SSE event to the request when its bytes arrive. Before, an event waited for the next bytes.
+- The HTTP/2 connection of the gRPC transport answers a frame that is too large with `FRAME_SIZE_ERROR`.
+- Removed: `Limits.cancel_notify_timeout` and `Limits.max_step_up_attempts`. Each authorization client keeps its own option `max_step_up_attempts`.
+
+See [Limits and Security](Limits-and-Security).
 
 ## 0.2.0 (2026-09-30)
 

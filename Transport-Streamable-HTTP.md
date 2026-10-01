@@ -1,10 +1,10 @@
 # Transport Streamable HTTP
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
 
 The Streamable HTTP transport carries each JSON-RPC request in one HTTP `POST`<sup>[1](#ref-1)</sup>. The server answers with one JSON message or with a stream of server-sent events (SSE). The HTTP headers mirror the method and the name of each request. This page describes the server side, the client side and the security defaults of the SDK.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. Nested header annotations, the header value checks, the cancellation at a closed connection, DPoP, `auth_provider` and status 429: zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. Nested header annotations, the header value checks, the cancellation at a closed connection, DPoP, `auth_provider` and status 429: zig-sdk 0.2.0. The time limits of the server: zig-sdk 0.3.0.
 
 ## The server
 
@@ -17,7 +17,7 @@ try http_server.bind();
 try http_server.serve();
 ```
 
-`bind()` opens the listen socket. After `bind()`, `bound_port` has the port, also when you give port 0. `serve()` accepts connections until a call to `shutdown()`. `shutdown()` is safe to call from another task. It ends the active streams.
+`bind()` opens the listen socket. After `bind()`, `bound_port` has the port, also when you give port 0. `serve()` accepts connections until a call to `shutdown()`. `shutdown()` is safe to call from another task. It ends the active streams. It closes a connection that waits for a request at once, and a busy connection after `limits.shutdown_grace`.
 
 The options:
 
@@ -98,6 +98,8 @@ The client gives each SSE event to the caller when the event arrives. Thus progr
 ## Security defaults
 
 - The server binds to `127.0.0.1`.
+- A request head must arrive in `limits.http.head_timeout` (10 s), else the server answers HTTP 408. For the first request, the time includes the TLS handshake.
+- A body must arrive in `limits.http.idle_timeout` (60 s) after its head, else the server answers HTTP 408. A keep-alive connection without a new request in this time closes.
 - The server compares the `Origin` and `Host` headers with the allowed lists before it reads the body. This check prevents DNS rebinding attacks<sup>[1](#ref-1)</sup>.
 - With `auth`, the server checks the access token before it reads the body. The raw token never gets to a handler.
 - The server limits the body size, the head size and the number of connections. See [Limits and Security](Limits-and-Security).

@@ -55,6 +55,8 @@ A tool call without notifications sends no bytes until its response. The SDK cli
 
 When the proxy closes the connection to the SDK, for example at its read timeout, the SDK cancels the request.
 
+The SDK closes a keep-alive connection without a new request after `limits.http.idle_timeout` (60 s). Set the keep-alive time of the proxy for its connections to the SDK below this value. Else the proxy can send a request on a connection that the SDK closes at the same time.
+
 ## Other settings
 
 - The body limit of the SDK is `limits.http.max_body_bytes` (4 MiB). The default body limit of nginx is 1 MiB. Set `client_max_body_size 4m`.

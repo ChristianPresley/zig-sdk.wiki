@@ -1,10 +1,10 @@
 # Threat Model
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release. The rows of gRPC, of the TLS records and of the message lengths apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release. The rows of gRPC, of the TLS records and of the message lengths apply to the same release. The rows of the HTTP time limits, the JSON depth and the filter size apply to zig-sdk 0.3.0.
 
 ## Secure defaults
 
@@ -54,6 +54,9 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A `grpc-timeout` value in hours, such as `99999999H`, does not cause an integer overflow | `grpc/grpc/timeout.zig` | `parse and format` |
 | An HPACK literal with the name of the entry that it evicts never makes the decoder read freed memory | `grpc/http2/hpack/hpack.zig` | `a literal whose indexed name the new entry evicts keeps the name` |
 | A typed gRPC message has a limit for its nesting and for its elements | `grpc/protobuf/codec.zig` | `codec refuses malformed input` |
+| A slow client cannot keep an HTTP connection without end: a late head or body gets HTTP 408, and an idle connection closes | `transport/http.zig` | `http limits: a request head that does not arrive in head_timeout gets 408`, `http limits: the server closes a keep-alive connection after idle_timeout without a response`, `http limits: a request body that does not arrive in idle_timeout gets 408` |
+| The HTTP server shutdown does not wait for a peer that sends nothing | `transport/http.zig` | `http shutdown ends a connection that sends nothing, also without time limits` |
+| A deeply nested message gets `-32700` before the parse and cannot exhaust the stack | `json.zig`, `jsonrpc/message.zig`, `transport/http.zig`, `transport/stdio.zig` | `the depth check counts brackets outside strings`, `parseTree rejects a text that std.json.Stringify cannot write`, `stdio server answers a message deeper than limits.json_max_depth with a parse error`, `http limits: a message deeper than json_max_depth gets -32700` |
 
 ## Request threats
 
@@ -78,6 +81,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Progress notifications are rate limited per second, on the server and on the client | `server/RequestContext.zig`, `client/Client.zig`, `util/rate_limit.zig` | `progress notifications of one request are rate limited per second`, `client drops the progress notifications of a request over the rate limit` |
 | A regular expression cannot cause catastrophic run time: the match time is linear in the input length | `schema/regex.zig` | `pathological patterns run in linear time`, `limits` |
 | A plain client does not see or call the tools that only a view can call | `server/Server.zig`, `server/apps.zig` | `apps: a client without the extension gets plain tools` |
+| A `subscriptions/listen` filter has a size limit | `server/Server.zig` | `a listen filter above limits.max_filter_bytes gets -32603 and no stream` |
 
 ## Authorization threats
 
@@ -154,6 +158,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A client cannot get more rate limit tokens with more WebSocket connections | `transport/websocket.zig` | `websocket rate limits: the connections of one IP address share the bucket of the address` |
 | A value from a peer cannot add a header to a request of the SDK clients. Examples are an access token and a URL from metadata. | `util/http_syntax.zig`, `transport/http1.zig`, `transport/websocket.zig`, `auth/common.zig` | `a request head with CR or LF in a part is refused`, `the fetcher refuses a URL or a header with CR or LF before it sends a request`, `a token response with an access token that is not a token68 value is a failure` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
+| A listen stream without its acknowledgment ends at a time limit | `client/Client.zig`, `transport/Transport.zig` | `http client: a listen stream without its acknowledgment in listen_ack_timeout ends with error.Timeout` |
 
 ## Token storage threats
 
@@ -185,8 +190,6 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 - An external security review of the TLS code. The internal review is in `docs/security/tls-review.md` in the repository.
 - The encrypted transfer of the Secret Service (`dh-ietf1024-sha256-aes128-cbc-pkcs7`). The backend uses `plain` on the local bus.
 - A lock between processes that share one token storage. When two processes rotate one refresh token, one of them authorizes again.
-- A time limit for a slow client on the HTTP server. Version 0.2.0 does not use `http.head_timeout` and `http.idle_timeout`. A client can keep a connection open without end. We recommend a reverse proxy with time limits in front of a server on a network. `http.max_connections` limits the open connections.
-- A limit for the JSON nesting depth. Version 0.2.0 does not check `json_max_depth`. `http.max_body_bytes` and `stdio.max_line_bytes` limit the size of a message.
 
 The [Roadmap](Roadmap#items-of-milestone-m12) lists the external review. See [Limits and Security](Limits-and-Security) for the limits.
 

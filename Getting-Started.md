@@ -1,6 +1,6 @@
 # Getting Started
 
-<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: procedural | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
 
 This page tells you how to add zig-sdk to a Zig project and how to run the first MCP server. You need Zig 0.16.0<sup>[1](#ref-1)</sup>. The SDK has no other dependency.
 
@@ -12,7 +12,7 @@ This page tells you how to add zig-sdk to a Zig project and how to run the first
 2. In your project, run this command. Replace the tag with the release you want. The command adds the dependency `mcp` to `build.zig.zon`.
 
 ```bash
-zig fetch --save-exact git+https://github.com/ChristianPresley/zig-sdk#v0.2.0
+zig fetch --save-exact git+https://github.com/ChristianPresley/zig-sdk#v0.3.0
 ```
 
 3. In `build.zig`, get the module and add it to your executable. The examples on this page use an executable with the name `calc`.

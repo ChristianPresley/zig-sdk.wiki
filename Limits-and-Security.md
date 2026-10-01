@@ -1,32 +1,31 @@
 # Limits and Security
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
 
 Most size, count and time limits of the SDK live in `mcp.Limits`, with a default and one documented overflow behavior. The gRPC transport, the TLS code and the authorization server have their own limits. A server gets its limits from `Server.Options.limits`. A client gets them from `Client.Options.limits`. This page lists them with the security defaults of the transports. See [Threat Model](Threat-Model) for the reasons.
 
-**Applies to:** zig-sdk 0.1.0. The rate limits, the Unix socket, WebSocket, the skills, the icons, the regular expressions, the typed gRPC messages and the authorization server: zig-sdk 0.2.0. The checks of the URI template limits: the same release.
+**Applies to:** zig-sdk 0.1.0. The rate limits, the Unix socket, WebSocket, the skills, the icons, the regular expressions, the typed gRPC messages and the authorization server: zig-sdk 0.2.0. The checks of the URI template limits: the same release. The HTTP time limits, the JSON depth limit, the filter size limit and `listen_ack_timeout`: zig-sdk 0.3.0.
 
 ## Messages and requests
 
 | Limit | Default | On overflow |
 | --- | --- | --- |
-| `json_max_depth` | 64 | `-32700`. Version 0.2.0 does not check this limit. |
+| `json_max_depth` | 64 | `-32700` with a null id. The message object is level 1. The server checks the depth before the parse, without recursion. A value above 200 counts as 200. On the client, the request fails with `error.InvalidResponse`. |
 | `max_in_flight_requests` | 256 | The reader waits. On gRPC: `REFUSED_STREAM`. |
 | `max_listen_subscriptions` | 1024 | `-32603` |
 | `max_resource_subscription_uris` | 1024 | `-32603` |
-| `max_filter_bytes` | 64 KiB | `-32603`. Version 0.2.0 does not check this limit. |
+| `max_filter_bytes` | 64 KiB | `-32603`. The server counts the `notifications` filter of `subscriptions/listen` as compact JSON. |
 | `max_progress_rate_per_s` | 50 per second for each request | The server does not send the notification. The client does not give it to `on_progress`. |
 | `request_timeout` | 60 s | The timeout of a client request without `RequestOptions.timeout`. The client cancels the request with `error.Timeout`. A listen stream has no default timeout. |
 | `max_total_timeout` | 600 s | The upper limit of a request timeout without `RequestOptions.max_total_timeout`. The client cancels the request with `error.Timeout`. Progress does not extend a timeout. |
-| `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. |
+| `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. At a shutdown, the HTTP server cancels a busy connection after this time. |
 | `max_lost_stream_retries` | 3 | The client does not re-issue the lost request again. |
-| `cancel_notify_timeout` | 5 s | The client drops the `notifications/cancelled` message. Version 0.2.0 does not use this limit. |
+| `listen_ack_timeout` | 10 s | The client cancels a listen stream without its acknowledgment and returns `error.Timeout`. Zero disables the limit. Before 0.3.0, the field was `http.listen_ack_timeout`. |
 | `request_state_ttl` | 600 s | The server rejects the sealed request state with `-32602`. |
 | `page_size` | 100 | The server divides lists into pages. |
 | `max_auto_pages` | 64 | The client stops an automatic list refresh, for example the `tools/list` refresh after `-32020`. |
 | `completion_max_values` | 100 | The server sends the first values and `hasMore`. |
 | `mrtr_max_rounds_client` | 10 | `error.TooManyRounds` |
-| `max_step_up_attempts` | 3 | Version 0.2.0 does not use this limit. Each authorization client has its own option `max_step_up_attempts` with the default 3. Over it, the client stops with `error.TooManyAttempts`. |
 
 ## Rate limits
 
@@ -79,13 +78,14 @@ The upgrade request obeys `http.max_head_bytes`. The server checks `Origin` and 
 | `http.max_body_bytes` | 4 MiB | HTTP 413 |
 | `http.max_head_bytes` | 16 KiB | HTTP 431 |
 | `http.max_connections` | 256 | The accept loop waits. |
-| `http.idle_timeout` | 60 s | The connection closes. Version 0.2.0 does not use this limit. |
-| `http.head_timeout` | 10 s | The connection closes. Version 0.2.0 does not use this limit. |
+| `http.idle_timeout` | 60 s | A keep-alive connection without a new request closes without a response. A body that does not arrive in this time after its head gets HTTP 408. |
+| `http.head_timeout` | 10 s | HTTP 408, and the connection closes. The time starts at the first byte of the head. For the first request of a connection, it starts at the accept and includes the TLS handshake. |
 | `http.sse_keepalive` | 15 s | A comment line keeps the stream open. |
-| `http.listen_ack_timeout` | 10 s | The client closes the stream with an error. Version 0.2.0 does not use this limit. |
 | `http.max_redirect_hops` | 3 | The icon fetcher gives `error.TooManyRedirects`. |
 
 The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` against loopback names. It answers `GET` and `DELETE` with 405. It requires a bearer token when the `auth` option is set. `reuse_address` is off. When a client closes the connection, the server cancels the request and closes the connection.
+
+Zero disables `http.idle_timeout` or `http.head_timeout`. At a shutdown, the server closes a connection that waits for a request at once.
 
 ## gRPC
 
