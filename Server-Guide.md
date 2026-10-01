@@ -75,7 +75,7 @@ Every handler receives `*mcp.RequestContext`. It gives you:
 - `checkCancel()`: returns `error.Canceled` when the client canceled the request. On HTTP, a client that closes the connection also cancels the request.
 - `progress(value, total, message)`: sends a progress notification when the request has a progress token. The server sends at most `limits.max_progress_rate_per_s` (50) notifications per second for each request.
 - `principal()`: the authorization principal on HTTP and gRPC when the transport checked a bearer token, else null.
-- `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`.
+- `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`. The server drops a message over `rate_limits.log_messages` of the caller. Later, it sends one summary with the logger `rate_limit` and the count.
 - `hasClientCapability(path)` and `requireClientCapability(path)`.
 - `elicitResponse(key)`, `sampleResponse(key)`, `rootsResponse(key)` and `state(T)` for multi round-trip requests.
 
@@ -110,6 +110,17 @@ The server binds sealed `requestState` to the principal of the request: the issu
 
 The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, every stream ends with a result. On stdio and on a Unix socket, a cancellation notification follows the result.
 
+## Rate limits
+
+Set the limits in `options.limits.rate_limits`. All limits are off by default.
+
+```zig
+options.limits.rate_limits.tool_calls = .{ .count = 10, .burst = 20 };
+options.limits.rate_limits.log_messages = .{ .count = 50 };
+```
+
+`ToolDef.rate_limit` gives one tool its own limit, for example `.{ .count = 1, .period = .fromSeconds(60) }`. A count of zero removes the limit of each caller for that tool. The server checks the limit before it validates the arguments. `rateLimitStats` gives the refused tool calls, the dropped log messages and the number of buckets. See [Limits and Security](Limits-and-Security#rate-limits).
+
 ## Errors
 
 | Situation | Error |
@@ -123,6 +134,7 @@ The server answers `subscriptions/listen` with an acknowledgment first, then wit
 | Header and body mismatch on HTTP and gRPC. A header value with a control character other than tab, or with a byte that is not ASCII. | `-32020` |
 | Missing client capability | `-32021` |
 | Unsupported protocol version | `-32022` |
+| A tool call over a rate limit | `-31429` with `data.reason`, `data.retryAfterMs` and `data.limit`. On HTTP with a JSON response, also status 429 with `Retry-After`. |
 
 The SDK never sends `-32002` or `-32042`. Those codes belong to older revisions<sup>[7](#ref-7)</sup>.
 
@@ -144,6 +156,7 @@ The server advertises each enabled extension under `capabilities.extensions` in 
 - Request state lives 600 seconds.
 - A request sends at most 50 progress notifications per second.
 - The schema validator evaluates at most 100 000 subschemas per instance.
+- The rate limits of tool calls and log messages are off by default.
 
 ## References
 

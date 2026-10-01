@@ -28,6 +28,19 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `mrtr_max_rounds_client` | 10 | `error.TooManyRounds` |
 | `max_step_up_attempts` | 3 | The authorization flow stops with an error. |
 
+## Rate limits
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `rate_limits.tool_calls` | Off | `-31429` with `data.retryAfterMs`. On HTTP with a JSON response, also status 429 with `Retry-After`. |
+| `rate_limits.tool_calls_total` | Off | The same as `tool_calls`. The call does not use a token of its caller. |
+| `rate_limits.log_messages` | Off | The server drops the message and counts it. Before the next message that the limit admits, the server sends one summary with the count. |
+| `rate_limits.max_callers` | 4096 | The server forgets the bucket that it used least recently. |
+
+Each limit is a token bucket with `count` tokens in each `period` and at most `burst` tokens. The caller of a request is the principal: the issuer, the subject and the client of the token. Without a principal, the caller is the IP address of the client on HTTP and gRPC. All IPv6 addresses of one /64 network are one caller. On stdio and on a Unix socket, the caller is the connection. `ToolDef.rate_limit` gives one tool its own bucket for each caller.
+
+The specification defines no error code for a rate limit, and it reserves the codes from `-32000` to `-32099`. Thus the SDK uses `-31429`. Behind a reverse proxy, all clients without a token have the address of the proxy and share one bucket. Use authorization in this configuration.
+
 ## stdio
 
 | Limit | Default | On overflow |
@@ -124,6 +137,7 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 
 - The server seals the request state of multi round-trip requests with AES-256-GCM and binds it to the method, the name and the arguments. With authorization, it also binds the state to the issuer, the subject and the client id of the token.
 - The server validates tool arguments against the input schema before the handler runs.
+- The rate limits of tool calls and log messages are off. We recommend that a server on a network sets `rate_limits.tool_calls`.
 - The server rejects a control character other than tab and a byte that is not ASCII in the raw values of `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*`.
 - The client never opens a URL from a URL elicitation itself. It gives the URL to the application. It refuses a URL that is not a valid absolute URL.
 - The client validates a form answer against `requestedSchema`, and the messages of a sampling request against the tool result rules.

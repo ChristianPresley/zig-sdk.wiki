@@ -23,6 +23,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Unix socket file | Mode `0600`, or on Windows an access control list for the owner only | Only the owner can connect on Linux and on Windows. |
 | Unix socket directory | A private directory only, and a protected move of the socket | Another account cannot put its own socket at the path. No client connects before the socket has its protection. |
 | Icons | `https` on the server origin and `data:` only, no credentials, no SVG | An icon cannot make the client send a request to another host or send its credentials. |
+| Rate limits | Off | The SDK keeps the behavior of existing servers. The application sets the limits for its traffic. |
 | Tokens | `Authorization: Bearer`, or `Authorization: DPoP` with a proof for a DPoP-bound token. Never logged. | Bearer token usage rules<sup>[4](#ref-4)</sup>. A DPoP-bound token never goes out as a bearer token<sup>[5](#ref-5)</sup>. |
 
 ## Transport threats
@@ -55,6 +56,10 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 | Requirement | Module | Test |
 | --- | --- | --- |
+| A caller over its tool call limit gets `-31429` before the server validates the arguments | `server/Server.zig`, `server/rate_limits.zig` | `tool calls over the rate limit of a caller get -31429 with a retry time` |
+| The limit of one principal does not affect another principal | `server/rate_limits.zig`, `transport/http.zig` | `the tool call limit of one principal does not affect another principal`, `resource server: rate limits keep principals apart and answer 429 with Retry-After` |
+| Many callers cannot make the buckets use more memory than `max_callers` allows | `util/rate_limit.zig` | `the server keeps buckets for at most max_callers callers and forgets the least recent one`, `the caller table forgets the caller that it used least recently` |
+| Log messages over the limit of a caller do not go out, and the server reports the count | `server/RequestContext.zig` | `log messages over the rate limit of a caller are dropped, counted and reported in one summary` |
 | Missing `_meta` fields answer `-32602` | `server/Server.zig` | `discover and ladder errors` |
 | A missing client capability answers `-32021` | `server/Server.zig` | `tools list and call` |
 | The server treats `requestState` as attacker-controlled | `server/request_state.zig` | `multi round-trip request with sealed state`, conformance `input-required-result-tampered-state` |
@@ -131,7 +136,6 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 ## Not covered yet
 
-- Rate limits per principal for tools and logging.
 - Certificate revocation and name constraints in the TLS client.
 - An external security review of the TLS code.
 
