@@ -88,7 +88,9 @@ Each task has its own arena. The server copies the request parameters into it. T
 
 ## Conformance
 
-The official conformance suite has ten scenarios for the extension. The suite does not score them. The fixture server passes all functional checks of the scenarios. One check, `wire-schema-valid`, fails in each scenario because the suite validates the `CreateTaskResult` against the `CallToolResult` schema of the core specification, which requires `content`. The extension result has no `content`. See [Conformance](Conformance).
+The official conformance suite has ten scenarios for the extension. The suite does not score them. The fixture server passes all functional checks of the scenarios.
+
+One check, `wire-schema-valid`, fails in the 8 scenarios that create a task. The suite validates the `CreateTaskResult` against the `CallToolResult` schema of the core specification, which requires `content`. The extension result has no `content`. The CI job runs each scenario alone with a baseline that permits only this check to fail. See [Conformance](Conformance).
 
 ## References
 

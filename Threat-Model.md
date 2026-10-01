@@ -23,7 +23,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Unix socket file | Mode `0600`, or on Windows an access control list for the owner only | Only the owner can connect on Linux and on Windows. |
 | Unix socket directory | A private directory only, and a protected move of the socket | Another account cannot put its own socket at the path. No client connects before the socket has its protection. |
 | Icons | `https` on the server origin and `data:` only, no credentials, no SVG | An icon cannot make the client send a request to another host or send its credentials. |
-| Tokens | `Authorization: Bearer` only, never logged | Bearer token usage rules<sup>[4](#ref-4)</sup>. |
+| Tokens | `Authorization: Bearer`, or `Authorization: DPoP` with a proof for a DPoP-bound token. Never logged. | Bearer token usage rules<sup>[4](#ref-4)</sup>. A DPoP-bound token never goes out as a bearer token<sup>[5](#ref-5)</sup>. |
 
 ## Transport threats
 
@@ -90,6 +90,13 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The SDK never opens authorization URLs | `auth/oauth_client.zig` | design: the `callback` mode gives the URL to the application |
 | The authorization extensions send credentials only to `https` token endpoints | `auth/client_credentials.zig`, `auth/enterprise.zig` | design: `allow_http` is for tests only |
 | An ID-JAG must have the right type, a trusted issuer, one audience, the authenticated client, a short lifetime and a new `jti` | `auth/enterprise.zig` | `id-jag validation rules` |
+| A DPoP proof has the type `dpop+jwt`, an asymmetric algorithm and a public key. It names the method, the URI and the token hash, and its `iat` is within 5 minutes. | `auth/dpop.zig` | `a proof verifies and binds to the token`, `proof headers that the verifier refuses` |
+| A DPoP-bound token works only with a proof of its key, and never with the Bearer scheme | `auth/resource_server.zig` | `DPoP: bound tokens, proofs, nonces and the downgrade to bearer`, `DPoP: client credentials with DPoP-bound tokens and nonces at both servers` |
+| A server nonce limits the time in which a stolen proof is usable, and the server keeps no state for it | `auth/dpop.zig` | `nonces: the issuer accepts its own nonces within the lifetime`, conformance `auth/dpop-nonce` |
+| A token claim near the limit of `i64` or a large float cannot stop the process | `auth/jwt.zig` | `time claims at the limits of i64 and large floats do not overflow` |
+| A workload JWT has a trusted issuer, a signature of a key of that issuer and the token endpoint as audience. Its lifetime is short, and the policy accepts its workload. | `auth/workload_identity.zig` | `workload JWT validation rules` |
+| The workload identity client does not send a refused JWT again and does not change the grant type | `auth/workload_identity.zig` | `workload identity: a workload JWT as a grant, with keys from OpenID Connect Discovery`, conformance `auth/wif-jwt-bearer` |
+| Key discovery for workload JWTs uses only https and checks the `issuer` of the configuration | `auth/workload_identity.zig` | design: `KeyDiscovery.fetchJwks` |
 
 ## TLS threats
 
@@ -128,7 +135,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 - Certificate revocation and name constraints in the TLS client.
 - An external security review of the TLS code.
 
-The [Roadmap](Roadmap#later) lists these items.
+The [Roadmap](Roadmap#items-of-milestone-m12) lists these items.
 
 ## References
 
@@ -136,3 +143,4 @@ The [Roadmap](Roadmap#later) lists these items.
 2. <a name="ref-2"></a> [MCP-SECURITY-BP-2026-07-28](Bibliography#mcp-security-bp-2026-07-28): Security best practices.
 3. <a name="ref-3"></a> [MCP-HTTP-2026-07-28](Bibliography#mcp-http-2026-07-28): Streamable HTTP transport, the security warning.
 4. <a name="ref-4"></a> [RFC6750](Bibliography#rfc6750): Bearer Token Usage.
+5. <a name="ref-5"></a> [RFC9449](Bibliography#rfc9449): OAuth 2.0 DPoP.

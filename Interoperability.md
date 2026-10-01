@@ -10,7 +10,7 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 
 | Peer | What is checked | Where |
 | --- | --- | --- |
-| `@modelcontextprotocol/conformance` 0.2.0-alpha.11 | 37 scored server scenarios, 32 scored client scenarios, the unscored Tasks scenarios and the unscored scenarios of the authorization extensions | CI job `conformance`, see [Conformance](Conformance) |
+| `@modelcontextprotocol/conformance` 0.2.0-alpha.11 | 37 scored server scenarios and 32 scored client scenarios. The 20 unscored scenarios run one at a time: the Tasks extension, the pending server scenarios, the authorization extensions and the JSON Schema preservation scenario. | CI job `conformance`, see [Conformance](Conformance) |
 
 ## TLS
 

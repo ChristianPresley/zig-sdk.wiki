@@ -12,20 +12,27 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 | --- | --- | --- |
 | Server, `--requirements 2026-07-28` | 37 scored | All pass. The baseline is empty. |
 | Client, `--requirements 2026-07-28` | 32 scored (7 protocol, 25 authorization) | All pass. The baseline is empty. |
-| Not scored: Tasks extension | 10 | All functional checks pass. The check `wire-schema-valid` fails in each scenario, see below. |
-| Not scored: authorization extensions | 6 | 3 pass: `auth/client-credentials-jwt`, `auth/client-credentials-basic` and `auth/enterprise-managed-authorization`. 3 fail: DPoP and workload identity are out of scope. |
-| Not scored: JSON Schema 2020-12 preservation | 1 | `json-schema-2020-12-preservation` passes all 9 checks. The client keeps `$schema`, `$defs`, `$anchor`, the composition keywords and the conditional keywords of a tool schema. |
+| Not scored, server: Tasks extension | 10 | All functional checks pass. The check `wire-schema-valid` fails in the 8 scenarios that create a task, see below. |
+| Not scored, server: pending | 3 | All pass: `json-schema-2020-12` (8 checks), `http-header-validation` (14 checks) and `http-custom-header-server-validation` (10 checks). |
+| Not scored, client: authorization extensions | 6 | All pass: `auth/client-credentials-jwt`, `auth/client-credentials-basic`, `auth/enterprise-managed-authorization`, `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer`. |
+| Not scored, client: added after the release | 1 | `json-schema-2020-12-preservation` passes all 9 checks. The client keeps `$schema`, `$defs`, `$anchor`, the composition keywords and the conditional keywords of a tool schema. |
+
+The suite does not score a scenario of an extension, a pending scenario and a scenario that came after the release of the requirements. Its requirements file names each of them with the reason.
 
 The tests of the SDK also run the draft 2020-12 files of the JSON Schema Test Suite against the validator. See [JSON Schema Support](JSON-Schema-Support#json-schema-test-suite).
 
-The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for every scenario that creates a task. The suite does not score these scenarios. See [Tasks Extension](Tasks-Extension).
+The check `wire-schema-valid` validates each `tools/call` result against the `CallToolResult` schema of the core specification. That schema requires `content`. A `CreateTaskResult` of the Tasks extension has no `content`, so the check fails for each of the 8 scenarios that create a task. The scenario `tasks-status-notifications` has no checks, and `tasks-required-task-error` creates no task. See [Tasks Extension](Tasks-Extension).
 
-The `--requirements 2026-07-28` run of the client includes the six scenarios for the authorization extensions. The fixture client uses `ClientCredentials` for the two client credentials scenarios and `EnterpriseClient` for the enterprise-managed authorization scenario. The scenarios `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer` fail, because the SDK does not provide DPoP or workload identity federation. The baseline stays empty, because the suite does not score these scenarios. See [Authorization](Authorization).
+The fixture client uses `ClientCredentials` for the two client credentials scenarios and `EnterpriseClient` for the enterprise-managed authorization scenario. It uses `WorkloadIdentity` with the workload JWT of the scenario for `auth/wif-jwt-bearer`. For `auth/dpop` and `auth/dpop-nonce`, it gives `OAuthClient` a new DPoP key. See [Authorization](Authorization).
 
-To run one extension scenario alone, use `--scenario` with `--spec-version 2026-07-28 --force` instead of `--requirements`. The suite does not accept `--requirements` together with these options. Without `--force`, the suite skips an extension scenario:
+## Unscored scenarios in CI
+
+The `--requirements 2026-07-28` runs include the unscored scenarios, but their failures do not change the exit code. Thus the CI job also runs each of the 20 unscored scenarios alone. It uses `--force` and the baseline `conformance/expected-failures-unscored.yml`. An entry of that baseline names one check of one scenario: the 8 `wire-schema-valid` checks of the Tasks scenarios. Any other failure makes the job fail, and so does a listed check that passes.
+
+To run one unscored scenario alone, use `--scenario` with `--spec-version 2026-07-28 --force` instead of `--requirements`. The suite does not accept `--requirements` together with these options. Without `--force`, the suite skips an extension scenario:
 
 ```bash
-npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --scenario auth/enterprise-managed-authorization --spec-version 2026-07-28 --force
+npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --scenario auth/dpop-nonce --spec-version 2026-07-28 --force --expected-failures conformance/expected-failures-unscored.yml
 ```
 
 ## Interoperability of the gRPC binding
@@ -45,7 +52,7 @@ npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 server --url http://1
 4. Run the client suite. On Windows, give the command as an absolute path:
 
 ```bash
-npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --requirements 2026-07-28 --expected-failures conformance/expected-failures-client.yml
+npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --requirements 2026-07-28 --timeout 60000 --expected-failures conformance/expected-failures-client.yml
 ```
 
 ## Requirement matrix
@@ -79,7 +86,7 @@ The suite defines conformance tiers. Tier 1 as the suite defines it today requir
 
 ## Baselines
 
-`conformance/expected-failures-server.yml` and `conformance/expected-failures-client.yml` list known failures. Both lists are empty. A listed failure that passes makes the CI job fail, so the lists cannot become stale.
+`conformance/expected-failures-server.yml` and `conformance/expected-failures-client.yml` list known failures of the scored scenarios. Both lists are empty. `conformance/expected-failures-unscored.yml` lists the 8 `wire-schema-valid` checks of the Tasks scenarios. A listed failure that passes makes the CI job fail, so the lists cannot become stale.
 
 ## References
 

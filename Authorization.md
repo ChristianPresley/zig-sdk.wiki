@@ -4,7 +4,7 @@
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release. DPoP and workload identity federation: the same release.
 
 ## Use the client
 
@@ -115,19 +115,23 @@ A handler checks the scope of one operation with `rs.hasScope(principal, "mcp:wr
 
 ## Authorization extensions
 
-The SDK provides two official authorization extensions<sup>[13](#ref-13)</sup>. Both replace the interactive flow of `OAuthClient` for the HTTP client transport. Give the provider of the extension to the transport with the `auth_provider` option. The client never opens a browser in these flows.
+The SDK provides the two official authorization extensions<sup>[13](#ref-13)</sup> and two draft extensions. Client Credentials, Enterprise-Managed Authorization and Workload Identity Federation replace the interactive flow of `OAuthClient` for the HTTP client transport. Give the provider of the extension to the transport with the `auth_provider` option. The client never opens a browser in these flows. DPoP works with each flow.
 
 | Extension | Identifier | Client type |
 | --- | --- | --- |
 | OAuth Client Credentials | `io.modelcontextprotocol/oauth-client-credentials` | `mcp.auth.ClientCredentials` |
 | Enterprise-Managed Authorization | `io.modelcontextprotocol/enterprise-managed-authorization` | `mcp.auth.EnterpriseClient` |
+| DPoP (draft) | `io.modelcontextprotocol/auth/dpop` | `mcp.auth.DpopProver` in the `dpop` option of a flow |
+| Workload Identity Federation (draft) | `io.modelcontextprotocol/auth/wif` | `mcp.auth.WorkloadIdentity` |
 
-Declare the extension in the client capabilities with `mcp.auth.withExtension(arena, capabilities, id)`. The function keeps the other extensions. Declare it in the server capabilities with the `authorization_extensions` option of `mcp.Server`. Both fields of that option are false by default.
+The drafts of DPoP<sup>[22](#ref-22)</sup> and Workload Identity Federation<sup>[23](#ref-23)</sup> name no identifier. The SDK uses the identifiers of the official conformance suite. These identifiers can change when the drafts become stable.
+
+Declare the extension in the client capabilities with `mcp.auth.withExtension(arena, capabilities, id)`. The function keeps the other extensions. Declare it in the server capabilities with the `authorization_extensions` option of `mcp.Server`. All fields of that option are false by default.
 
 ```zig
 var server = try mcp.Server.init(gpa, io, .{
     .info = .{ .name = "files", .version = "1.0.0" },
-    .authorization_extensions = .{ .client_credentials = true, .enterprise_managed = true },
+    .authorization_extensions = .{ .client_credentials = true, .enterprise_managed = true, .dpop = true, .workload_identity = true },
 });
 ```
 
@@ -251,9 +255,124 @@ Each failure is an `invalid_grant` error. `errorResponse` gives the body of the 
 
 `mcp.auth.jwt.parseJwks(arena, text)` reads a JWK set<sup>[20](#ref-20)</sup> with the key types `EC` (P-256, P-384), `OKP` (Ed25519) and `RSA`. It skips keys with a `use` other than `sig`, keys with an unknown `alg` and other curves. An RSA key without `alg` gives two keys, one for RS256 and one for PS256.
 
+## Use DPoP-bound tokens
+
+DPoP<sup>[21](#ref-21)</sup> binds an access token to a key pair of the client. A stolen token is of no use without the private key. The DPoP extension of MCP<sup>[22](#ref-22)</sup> applies RFC 9449 without changes. Each request to the MCP server carries a new proof: a JWT that the private key signs.
+
+```zig
+var prover = try mcp.auth.DpopProver.generate(io, gpa);
+defer prover.deinit();
+var oauth: mcp.auth.OAuthClient = .init(io, gpa, .{
+    .registration = .{ .client_metadata_url = "https://my.example/client-metadata.json" },
+    .authorize = .{ .callback = .{ .open = openInBrowser } },
+    .dpop = &prover,
+});
+```
+
+`DpopProver.generate` makes a new random P-256 key (ES256). `DpopProver.init` takes an ES256, ES384, EdDSA, RS256 or PS256 key of `mcp.auth.jwt.SigningKey`. An HS256 key gives `error.SymmetricKey`. The option `dpop` of `OAuthClient`, `ClientCredentials`, `EnterpriseClient` and `WorkloadIdentity` takes a prover. One prover can serve more than one flow.
+
+### What the client does with DPoP
+
+1. It sends a proof in the `DPoP` header of each token request. The `htu` claim is the URL of the token endpoint.
+2. It stops with `error.DpopAlgorithmUnsupported` when `dpop_signing_alg_values_supported` does not list the algorithm of the key.
+3. When the token endpoint answers `use_dpop_nonce` with a `DPoP-Nonce` header, the client keeps the nonce. Then it sends the request again.
+4. The `token_type` `DPoP` gives a DPoP-bound token. Another `token_type` gives a bearer token from a server without DPoP.
+5. The HTTP client transport sends `Authorization: DPoP` and a new proof with each request. The proof has the `ath` of the token and a new `jti`.
+6. When the MCP server answers `401` with `use_dpop_nonce`, the transport keeps the nonce. It sends the request again with the same token.
+
+The prover keeps the last nonce of each origin. A `DPoP-Nonce` header of any response replaces the nonce. A DPoP-bound token never goes out with the Bearer scheme. `OAuthClient` also sends `dpop_jkt` in the authorization request, so that the authorization server can bind the code to the key. Set `dpop_bound_access_tokens` to register a client that uses DPoP only.
+
+### Protect a server with DPoP
+
+```zig
+const nonces = try mcp.auth.dpop.NonceIssuer.init(io);
+const policy: mcp.auth.DpopPolicy = .{ .io = io, .required = true, .verify = .{ .nonce = &nonces } };
+const rs: mcp.auth.ResourceServer = .{
+    // ... the fields of the example above ...
+    .dpop = &policy,
+};
+```
+
+With the `dpop` option the HTTP server does this:
+
+- It accepts `Authorization: DPoP` with exactly one `DPoP` header. With `required`, it refuses bearer tokens. Without `required`, it accepts both schemes.
+- It checks the proof with the rules of RFC 9449 section 4.3: `typ`, an asymmetric `alg`, a public `jwk`, the signature, `htm`, `htu` and `ath`. The `iat` must be within 5 minutes of the clock, as the extension tells.
+- The thumbprint of the proof key<sup>[24](#ref-24)</sup> must be the `jkt` of the `cnf` claim of the token.
+- The `htu` must be `resource`. Set `resource` to the URL that clients send requests to, also behind a reverse proxy.
+- A failed check gets `401` with `WWW-Authenticate: DPoP error="invalid_dpop_proof"`.
+- A token with `cnf.jkt` and the Bearer scheme gets `401` with `invalid_token`. Thus a stolen token does not work as a bearer token.
+- With `verify.nonce`, a proof without a valid nonce gets `401` with `use_dpop_nonce` and a new nonce in the `DPoP-Nonce` header.
+- A request without a token gets a challenge for each scheme that the server accepts. The protected resource metadata has `dpop_signing_alg_values_supported`.
+
+The token verifier must give the `jkt` of the `cnf` claim in `Principal.confirmation`. `JwtVerifier` reads it. A custom `TokenVerifier` must set it, else the server cannot refuse a bound token with the Bearer scheme.
+
+A nonce of `NonceIssuer` is an encrypted timestamp, so the server keeps no state. Each nonce is valid for 5 minutes (`lifetime_seconds`). Servers that share the key accept the nonces of each other. Without nonces, the window of 5 minutes limits the replay of a proof. For more protection, `verify.replay` takes a store that refuses a `jti` that it saw before.
+
+The gRPC binding accepts bearer tokens only. The DPoP extension is for HTTP transports.
+
+An authorization server of the application checks the proof of a token request with `mcp.auth.dpop.verifyProof`. It puts `Proof.jkt` into the `cnf.jkt` claim of the token and answers with the `token_type` `DPoP`.
+
+## Use workload identity federation
+
+The Workload Identity Federation extension<sup>[23](#ref-23)</sup> is for a client that runs as a workload, for example in Kubernetes or on a cloud platform. The platform issues a JWT to the workload, for example a projected service account token or a SPIFFE JWT. The client gives this JWT to the authorization server as a JWT authorization grant<sup>[14](#ref-14)</sup>. The client needs no client ID, no secret and no registration.
+
+```zig
+var wif: mcp.auth.WorkloadIdentity = .init(io, gpa, .{
+    .assertion = .{ .file = "/var/run/secrets/tokens/mcp-token" },
+});
+defer wif.deinit();
+const http = try mcp.transport.HttpClient.init(io, gpa, .{ .url = url, .auth_provider = wif.provider() });
+```
+
+`assertion` is one of:
+
+- `static`: a JWT that the application got.
+- `file`: a file that the platform writes. The client reads the file for each token request, so it always sends the current JWT.
+- `callback`: a function that gets the issuer and the token endpoint of the authorization server and returns a JWT. Use it when the platform issues a JWT for an audience on request.
+
+### What the workload identity client does on a challenge
+
+1. It reads the protected resource metadata and the authorization server metadata, as the client credentials client does.
+2. It refuses a server that lists grant types without `urn:ietf:params:oauth:grant-type:jwt-bearer`.
+3. It gets the workload JWT from the source.
+4. It sends `grant_type`, `assertion`, `resource` and the scope. It sends client authentication only when you set `client`.
+5. It keeps the token and gets a new one before the token expires.
+
+When the server refuses the JWT, the flow stops with `error.TokenRequestFailed`. Then `last_error` has the error code. The client does not change the grant type, and it does not send the same JWT again. The next challenge gives `error.AssertionRefused` until the source gives a new JWT.
+
+## Validate a workload JWT
+
+An application that runs its own authorization server validates the workload JWT of a JWT bearer grant with `mcp.auth.WorkloadJwtValidator`.
+
+```zig
+var discovery: mcp.auth.workload_identity.KeyDiscovery = .init(io, gpa, .{});
+defer discovery.deinit();
+const validator: mcp.auth.WorkloadJwtValidator = .{
+    .audiences = &.{"https://auth.example.com/token"},
+    .trusted_issuers = &.{.{ .issuer = "https://issuer.example.org" }},
+    .discovery = &discovery,
+    .policy = .{ .userdata = &allow_list, .allow = AllowList.allow },
+};
+const grant = validator.validate(arena, form.assertion, now) catch |err| {
+    return respond(400, try mcp.auth.workload_identity.errorResponse(arena, err));
+};
+```
+
+The validator does these checks:
+
+- The `iss` is a trusted issuer, and a key of that issuer verifies the signature. The algorithm is asymmetric.
+- The claims `iss`, `sub`, `aud`, `exp`, `iat` and `jti` are present. The token is not expired, with a clock skew of 60 seconds. The lifetime is 3600 seconds or less by default (`max_lifetime_seconds`).
+- The `aud` names one of `audiences`. The extension requires the URL of the token endpoint.
+- The `policy` accepts the workload. Without a policy, each workload of a trusted issuer gets a token. We recommend an allow list of subjects.
+- The optional replay check did not see the `jti` before.
+
+Each failure is an `invalid_grant` error. The `sub` of the `Grant` names the workload. It is not a client ID.
+
+`KeyDiscovery` gets the keys of an issuer without static keys with OpenID Connect Discovery<sup>[25](#ref-25)</sup>. It reads `{issuer}/.well-known/openid-configuration`, checks its `issuer`, and reads the JWK set at `jwks_uri`. Both URLs must use https. The keys stay in a cache for one hour. A JWT with an unknown `kid` starts a new fetch, at most once in a minute.
+
 ## Conformance
 
-The official conformance suite runs 25 scored `auth/*` scenarios for revision 2026-07-28. The client passes all of them. The suite also runs six scenarios for the authorization extensions that it does not score. The client passes `auth/client-credentials-jwt`, `auth/client-credentials-basic` and `auth/enterprise-managed-authorization`. See [Conformance](Conformance).
+The official conformance suite runs 25 scored `auth/*` scenarios for revision 2026-07-28. The client passes all of them. The suite also runs six scenarios for the authorization extensions that it does not score. The client passes all six: `auth/client-credentials-jwt`, `auth/client-credentials-basic`, `auth/enterprise-managed-authorization`, `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer`. See [Conformance](Conformance).
 
 ## References
 
@@ -277,3 +396,8 @@ The official conformance suite runs 25 scored `auth/*` scenarios for revision 20
 18. <a name="ref-18"></a> [RFC8693](Bibliography#rfc8693): OAuth 2.0 Token Exchange.
 19. <a name="ref-19"></a> [RFC7521](Bibliography#rfc7521): Assertion Framework for OAuth 2.0 Client Authentication and Authorization Grants.
 20. <a name="ref-20"></a> [RFC7517](Bibliography#rfc7517): JSON Web Key (JWK).
+21. <a name="ref-21"></a> [RFC9449](Bibliography#rfc9449): OAuth 2.0 DPoP.
+22. <a name="ref-22"></a> [MCP-EXT-AUTH-DPOP](Bibliography#mcp-ext-auth-dpop): DPoP Profile for MCP.
+23. <a name="ref-23"></a> [MCP-EXT-AUTH-WIF](Bibliography#mcp-ext-auth-wif): Workload Identity Federation.
+24. <a name="ref-24"></a> [RFC7638](Bibliography#rfc7638): JSON Web Key (JWK) Thumbprint.
+25. <a name="ref-25"></a> [OIDC-DISCOVERY](Bibliography#oidc-discovery): OpenID Connect Discovery 1.0.

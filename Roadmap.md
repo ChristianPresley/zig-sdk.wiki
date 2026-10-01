@@ -22,6 +22,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M9 gRPC | Protobuf, HTTP/2, HPACK, the gRPC binding | Done |
 | M10 Documentation and STE completion | Full dictionary, strict linter, all wiki pages | Done |
 | M11 Open and later items | The items in the next table | Done |
+| M12 The later items of the plan | The items of the table [Items of milestone M12](#items-of-milestone-m12) | In progress |
 
 ## Items of milestone M11
 
@@ -45,20 +46,26 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | The protection of the Unix socket on Windows | Done in [pull request 8](https://github.com/ChristianPresley/zig-sdk/pull/8). The socket file has an access control list that allows access only to the user of the process. |
 | The directory check and the protected move of the Unix socket | Done in [pull request 9](https://github.com/ChristianPresley/zig-sdk/pull/9). The server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path after it applies the protection. |
 
-## Later
+## Items of milestone M12
 
-The plan of the project has these items, but no milestone has them yet.
+Milestone M12 has the items that the plan of the project calls "later", and the two draft authorization extensions that were not in scope before.
 
-- The cipher suites `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512` as an option in the TLS client and server.
-- Record padding in the TLS client and server.
-- The `certificate_authorities` extension in the TLS client and server.
-- Certificate revocation and name constraints in the TLS client.
-- Signatures with RSA-PSS keys (`id-RSASSA-PSS`). The SDK verifies the signatures of these keys, but it cannot sign with them.
-- An external security review of the TLS code.
-- A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. See [Transport gRPC](Transport-gRPC).
-- A custom transport on RFC 6455 connections (`WebSocket`).
-- Rate limits per principal for tools and logging.
-- An authorization server, and token storage in the keychain of the host.
+| Item | State | Page |
+| --- | --- | --- |
+| DPoP-bound tokens (RFC 9449) in the clients and the resource server | Done. The conformance scenarios `auth/dpop` and `auth/dpop-nonce` pass. | [Authorization](Authorization#use-dpop-bound-tokens) |
+| Workload identity federation in the client, and the validation of workload JWTs | Done. The conformance scenario `auth/wif-jwt-bearer` passes. | [Authorization](Authorization#use-workload-identity-federation) |
+| The CI runs each scenario that the conformance suite does not score, with a baseline for each check | Done | [Conformance](Conformance#unscored-scenarios-in-ci) |
+| The cipher suites `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512` as an option in the TLS client and server | Open | [TLS and Certificates](TLS-and-Certificates) |
+| Record padding in the TLS client and server | Open | [TLS and Certificates](TLS-and-Certificates) |
+| The `certificate_authorities` extension in the TLS client and server | Open | [TLS and Certificates](TLS-and-Certificates) |
+| Certificate revocation and name constraints in the TLS client | Open | [TLS and Certificates](TLS-and-Certificates) |
+| Signatures with RSA-PSS keys (`id-RSASSA-PSS`). The SDK verifies the signatures of these keys, but it cannot sign with them yet. | Open | [TLS and Certificates](TLS-and-Certificates) |
+| A security review of the TLS code | Open | [TLS and Certificates](TLS-and-Certificates) |
+| A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. | Open | [Transport gRPC](Transport-gRPC) |
+| A custom transport on RFC 6455 connections (`WebSocket`) | Open | [Transports](Transports) |
+| Rate limits per principal for tools and logging | Open | [Limits and Security](Limits-and-Security) |
+| An authorization server | Open | [Authorization](Authorization) |
+| Token storage in the keychain of the host | Open | [Authorization](Authorization) |
 
 ## Known limits
 
@@ -66,5 +73,4 @@ These limits are not on the roadmap. Each page tells the reason.
 
 - The regular expression engine rejects backreferences, lookaround and most Unicode property escapes. See [JSON Schema Support](JSON-Schema-Support).
 - The JSON Schema validator does not fetch remote schemas. See [JSON Schema Support](JSON-Schema-Support).
-- The SDK does not provide DPoP or workload identity federation. The official extensions page does not list them. See [Conformance](Conformance).
 - The Unix socket server does not check the credentials of the peer. The file mode and the directory control access. See [Transport Unix Socket](Transport-Unix-Socket).
