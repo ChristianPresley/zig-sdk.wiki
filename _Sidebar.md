@@ -14,6 +14,7 @@
 - [TLS and Certificates](TLS-and-Certificates)
 - [Deploy Reverse Proxy](Deploy-Reverse-Proxy)
 - [Authorization](Authorization)
+- [Authorization Server](Authorization-Server)
 - [JSON Schema Support](JSON-Schema-Support)
 - [Resource Templates](Resource-Templates)
 - [Tasks Extension](Tasks-Extension)

@@ -64,7 +64,7 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 | A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. | Open | [Transport gRPC](Transport-gRPC) |
 | A custom transport on RFC 6455 connections (`WebSocket`) | Done in [pull request 14](https://github.com/ChristianPresley/zig-sdk/pull/14) | [Transport WebSocket](Transport-WebSocket) |
 | Rate limits per principal for tools and logging | Done in [pull request 11](https://github.com/ChristianPresley/zig-sdk/pull/11). The limits are off by default. | [Limits and Security](Limits-and-Security#rate-limits) |
-| An authorization server | Open | [Authorization](Authorization) |
+| An authorization server | Done in [pull request 15](https://github.com/ChristianPresley/zig-sdk/pull/15). The conformance scenarios `authorization-server-metadata-endpoint` and `authorization-code-grant` pass. | [Authorization Server](Authorization-Server) |
 | Token storage in the keychain of the host | Open | [Authorization](Authorization) |
 
 ## Known limits

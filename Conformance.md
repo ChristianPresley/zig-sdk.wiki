@@ -15,6 +15,7 @@ The official conformance suite is the npm package `@modelcontextprotocol/conform
 | Not scored, server: Tasks extension | 10 | All functional checks pass. The check `wire-schema-valid` fails in the 8 scenarios that create a task, see below. |
 | Not scored, server: pending | 3 | All pass: `json-schema-2020-12` (8 checks), `http-header-validation` (14 checks) and `http-custom-header-server-validation` (10 checks). |
 | Not scored, client: authorization extensions | 6 | All pass: `auth/client-credentials-jwt`, `auth/client-credentials-basic`, `auth/enterprise-managed-authorization`, `auth/dpop`, `auth/dpop-nonce` and `auth/wif-jwt-bearer`. |
+| Authorization server, the `authorization` command | 2 | Both pass: `authorization-server-metadata-endpoint` (2 checks) and `authorization-code-grant` (1 check). |
 | Not scored, client: added after the release | 1 | `json-schema-2020-12-preservation` passes all 9 checks. The client keeps `$schema`, `$defs`, `$anchor`, the composition keywords and the conditional keywords of a tool schema. |
 
 The suite does not score a scenario of an extension, a pending scenario and a scenario that came after the release of the requirements. Its requirements file names each of them with the reason.
@@ -34,6 +35,16 @@ To run one unscored scenario alone, use `--scenario` with `--spec-version 2026-0
 ```bash
 npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 client --command ./zig-out/bin/mcp-conformance-client --scenario auth/dpop-nonce --spec-version 2026-07-28 --force --expected-failures conformance/expected-failures-unscored.yml
 ```
+
+## Authorization server scenarios
+
+The `authorization` command of the suite tests an authorization server. The CI job `conformance` runs it against the fixture `mcp-conformance-authorization-server`, which is the authorization server of the SDK with one pre-registered public client. The fixture approves each request for one test user. The suite prints the authorization URL and waits for a browser, so the CI job opens the URL with `curl -L`. The redirect then goes to the callback of the suite.
+
+```bash
+npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.11 authorization --url http://127.0.0.1:3100 --client-id conformance-client --port 3101
+```
+
+Do not give `--scenario`. The scenario `authorization-code-grant` needs the result of `authorization-server-metadata-endpoint`, and only a run of all scenarios gives it. See [Authorization Server](Authorization-Server).
 
 ## Interoperability of the gRPC binding
 

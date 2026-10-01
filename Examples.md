@@ -16,6 +16,7 @@ The `examples/` directory has small programs for each transport. `zig build exam
 | `grpc_client` | A client over the gRPC binding that discovers the server, lists the tools and calls `add`. |
 | `unix_server` | A server on a Unix domain socket with one tool. Argument: the path of the socket file in a private directory. By default it creates the private directory `mcp-run` and uses `mcp-run/mcp.sock`. |
 | `websocket_server` | A server on WebSocket connections with one tool. Arguments: the port, and for `wss` the certificate and the key in PEM. The default is `ws://127.0.0.1:3001/mcp`. |
+| `authorization_server` | An authorization server and an MCP server in one process, with a consent page. The MCP server accepts the bearer and DPoP-bound tokens of the authorization server. Arguments: the port of the authorization server and the port of the MCP server. |
 | `client_cli` | A client for the command line over stdio, Streamable HTTP, a Unix domain socket or WebSocket. It lists the tools or calls one. |
 | `consumer/` | A separate project that depends on the SDK with `b.dependency("mcp", ...)`. |
 

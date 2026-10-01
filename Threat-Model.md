@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks and of WebSocket apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks, of WebSocket and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 
@@ -148,6 +148,19 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The WebSocket limits bound the connections, the requests in flight, the message size and the handshake time | `transport/websocket.zig` | `websocket limits: connections, requests in flight and the handshake time` |
 | A client cannot get more rate limit tokens with more WebSocket connections | `transport/websocket.zig` | `websocket rate limits: the connections of one IP address share the bucket of the address` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
+
+## Authorization server threats
+
+| Requirement | Module | Test |
+| --- | --- | --- |
+| The server accepts only PKCE S256, and the verifier must match the challenge | `auth/authorization_server.zig` | `PKCE: S256 only, and the verifier must match` |
+| A code is single use, and a second use revokes the refresh tokens of its grant | `auth/authorization_server.zig`, `auth/authorization_store.zig` | `a code that comes a second time revokes the refresh token of its grant`, `the memory store: codes are single use and expire` |
+| Refresh tokens rotate, and a rotated token that comes again revokes its grant family | `auth/authorization_server.zig` | `refresh tokens: rotation, narrower scopes and reuse detection` |
+| The server compares redirect URIs exactly, and never redirects to an unknown URI | `auth/authorization_server.zig` | `redirect URIs: exact match, any loopback port, never a redirect to an unknown URI` |
+| The server compares client secrets in constant time, and the `jti` of a client assertion is single use | `auth/authorization_server.zig` | `client authentication: secrets, assertions and their replay` |
+| A DPoP-bound code or refresh token works only with its key | `auth/authorization_server.zig` | `DPoP: bound codes, bound refresh tokens, nonces and a proof of another key` |
+| The fetch of a client ID metadata document goes only to public https addresses, with a size and a time limit | `auth/client_metadata.zig` | `the URL check and the refusal of private addresses`, `a server that does not answer reaches the time limit` |
+| The store keeps hashes of codes, refresh tokens and client secrets, not the values | `auth/authorization_store.zig` | `the memory store: refresh tokens, family revocation and jti values` |
 
 ## Not covered yet
 
