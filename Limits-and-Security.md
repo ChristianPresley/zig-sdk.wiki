@@ -107,9 +107,9 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 
 | Limit | Default | On overflow |
 | --- | --- | --- |
-| `uri_template.max_template_bytes` | 64 KiB | Reserved. Version 0.1.0 does not check this limit. |
+| `uri_template.max_template_bytes` | 64 KiB | The registration fails with `error.InvalidUriTemplate`. Version 0.1.0 does not check this limit. |
 | `uri_template.max_expressions` | 256 | The registration fails with `error.InvalidUriTemplate`. |
-| `uri_template.max_uri_bytes` | 64 KiB | Reserved. Version 0.1.0 does not check this limit. |
+| `uri_template.max_uri_bytes` | 64 KiB | A longer URI matches no template. `resources/read` gives the error for an unknown resource. Version 0.1.0 does not check this limit. |
 
 ## TLS
 
