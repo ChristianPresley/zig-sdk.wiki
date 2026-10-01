@@ -1,6 +1,6 @@
 # Authorization Server
 
-<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 `mcp.auth.AuthorizationServer` is an OAuth 2.1<sup>[1](#ref-1)</sup> authorization server for MCP deployments. It issues JWT access tokens for the MCP servers of the deployment. The resource server helpers of the SDK verify these tokens with its JWK set. See [Authorization](Authorization) for the client side.
 
@@ -22,7 +22,9 @@ The tokens have the `typ` header `at+jwt`<sup>[10](#ref-10)</sup>. The `aud` cla
 2. Write the options: the issuer, the keys, the MCP servers, the scopes and the authorizer.
 3. Call `AuthorizationServer.init`.
 4. Call `listen` and `serve`. Or call `handle` from the HTTP server of your application.
-5. Give the JWK set to the `JwtVerifier` of each MCP server. Set its `token_type` to `at+jwt`.
+5. Give the public keys of the server to the `JwtVerifier` of each MCP server. Set its `token_type` to `at+jwt`.
+
+In the same process, `verificationKeys(arena)` gives the keys for the `JwtVerifier`. Another process reads the JWK set at `/jwks` with `mcp.auth.jwt.parseJwks`.
 
 ```zig
 const keys = [_]as.SigningKey{.{ .key = &key, .kid = "2026-10" }};

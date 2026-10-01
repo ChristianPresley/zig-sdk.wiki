@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on every push and pull request. The fixtures are in `conformance/` in the repository. The requirement matrix maps each normative sentence of the specification to a test.
+The official conformance suite is the npm package `@modelcontextprotocol/conformance`<sup>[1](#ref-1)</sup>. The CI job `conformance` runs the pinned version `0.2.0-alpha.11` on each push to `main` and on each pull request. The fixtures are in `conformance/` in the repository. The requirement matrix maps each normative sentence of the specification to a test.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The scenarios of the authorization extensions, the unscored scenarios in CI, the authorization server scenarios, the typed gRPC binding and the requirement matrix: zig-sdk 0.2.0.
 
 ## Results
 
@@ -50,7 +50,7 @@ Do not give `--scenario`. The scenario `authorization-code-grant` needs the resu
 
 ## Interoperability of the gRPC binding
 
-The official suite has no gRPC scenarios. The CI job `grpc-interop` starts the fixture server with `--grpc-port` and calls it from two foreign clients. A Node script on the built-in `http2` module (`.github/interop/h2_peer.mjs`) checks discovery, `tools/list`, the error trailers and a listen stream. Then `curl` with HTTP/2 prior knowledge sends one raw call. The server also runs with `--grpc-typed`, and `@grpc/grpc-js` calls all eight RPCs of the typed service.
+The official suite has no gRPC scenarios. The CI job `grpc-interop` starts the fixture server with `--grpc-port` and `--grpc-typed` and calls it from three foreign clients. A Node script on the built-in `http2` module (`.github/interop/h2_peer.mjs`) checks discovery, `tools/list`, the error trailers and a listen stream. `@grpc/grpc-js` calls all eight RPCs of the typed service. Then `curl` with HTTP/2 prior knowledge sends one raw call. See [Interoperability](Interoperability#grpc).
 
 ## Steps: run the suite
 

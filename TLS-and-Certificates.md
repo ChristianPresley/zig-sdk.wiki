@@ -4,7 +4,7 @@
 
 The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primitives of the Zig standard library and obey RFC 8446<sup>[1](#ref-1)</sup>. There is no dependency on OpenSSL or on another library. The standard library has a TLS client but no server, and its client has no ALPN and no client certificates.
 
-**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA and RSA-PSS certificate keys, X25519MLKEM768, AEGIS, record padding, certificate_authorities, the chain checks of [Certificate checks](#certificate-checks-of-the-client-and-the-server), name constraints and revocation: zig-sdk 0.2.0.
+**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA and RSA-PSS certificate keys, X25519MLKEM768, AEGIS, record padding, certificate_authorities, the chain checks of [Certificate checks](#certificate-checks-of-the-client-and-the-server), name constraints, revocation and the `retry_cookie` option: zig-sdk 0.2.0.
 
 ## What the server and the client support
 
@@ -16,7 +16,7 @@ The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primit
 | Certificate keys | ECDSA P-256, ECDSA P-384, Ed25519, RSA and RSA-PSS (`id-RSASSA-PSS`<sup>[11](#ref-11)</sup>) with a modulus of 2048 to 4096 bits. |
 | Key formats | PKCS#8 and SEC1 in PEM. RSA keys in PKCS#8 (`PRIVATE KEY`) and PKCS#1 (`RSA PRIVATE KEY`). RSA-PSS keys in PKCS#8. |
 | Signatures of the server and the client | ECDSA P-256 and P-384, Ed25519, RSA-PSS with SHA-256, SHA-384 or SHA-512<sup>[5](#ref-5)</sup>. An RSA key never makes a PKCS#1 v1.5 signature in a `CertificateVerify`. |
-| Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode, certificate_authorities, `status_request` (OCSP stapling<sup>[9](#ref-9)</sup>), record padding. |
+| Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode, the HelloRetryRequest cookie, certificate_authorities, `status_request` (OCSP stapling<sup>[9](#ref-9)</sup>), record padding. |
 | Client certificates | Optional or required on the server. The client presents a chain when the server asks. |
 | Certificate signatures the client verifies | ECDSA P-256 and P-384, Ed25519, RSA PKCS#1 v1.5 and RSASSA-PSS in the chain. The `CertificateVerify` signature can be ECDSA, Ed25519 or RSA-PSS. |
 | Chain checks | Validity, basic constraints, key usage, extended key usage, name constraints<sup>[7](#ref-7)</sup>, the host against the subject alternative name only<sup>[10](#ref-10)</sup>, and revocation with CRLs and OCSP staples. |
@@ -95,9 +95,11 @@ var conn = try mcp.tls.connect(&reader.interface, &writer.interface, .{
 defer conn.deinit();
 ```
 
-The client checks the host name against the leaf certificate. The client checks an IP address literal against the `iPAddress` names and does not send it as server name. The chain walk requires each issuer to be a certificate authority (basic constraints and key usage), and it obeys path length constraints. Every failure ends the handshake with the matching alert: `bad_certificate`, `unknown_ca` or `certificate_expired`.
+The client checks the host name against the leaf certificate. The client checks an IP address literal against the `iPAddress` names and does not send it as server name. The chain walk requires each issuer to be a certificate authority (basic constraints and key usage), and it obeys path length constraints. Every failure ends the handshake with the matching alert, for example `bad_certificate`, `unknown_ca`, `certificate_expired` or `unsupported_certificate`.
 
 The Streamable HTTP client uses this client for `https` URLs. `HttpClient.Options.tls` carries the trust policy and an optional client identity. Without it the client loads the system trust store. See [Client Guide](Client-Guide).
+
+The WebSocket server and the gRPC server also take a `mcp.tls.Server` in their `tls` option. The WebSocket client and the gRPC client take a `HttpClient.TlsSetup` in their `tls` option. See [Transport WebSocket](Transport-WebSocket) and [Transport gRPC](Transport-gRPC).
 
 ## Post-quantum key exchange
 
@@ -315,7 +317,9 @@ defer signing.deinit();
 
 The client checks the host name against the subject alternative name of the leaf. A DNS name must match a `dNSName` entry, and an IP address literal must match an `iPAddress` entry. The client never uses the common name of the subject<sup>[10](#ref-10)</sup>. A wildcard is the complete leftmost label, it matches one label, and at least two labels follow it. Thus `*.example.com` matches `www.example.com`, but `*.com`, `*` and `w*.example.com` match nothing.
 
-When the leaf or an intermediate has an extended key usage, it must permit the role of the peer. A server needs `serverAuth`, and a client certificate needs `clientAuth`. `anyExtendedKeyUsage` permits both. Each intermediate must have basic constraints with `cA` set. A trust anchor without basic constraints is good, because old version 1 roots have no extensions. When a CA set has two anchors with the issuer name, the SDK tries both.
+When the leaf or an intermediate has an extended key usage, it must permit the role of the peer. A server needs `serverAuth`, and a client certificate needs `clientAuth`. `anyExtendedKeyUsage` permits both. A wrong purpose ends the handshake with `unsupported_certificate`.
+
+Each intermediate must have basic constraints with `cA` set. A trust anchor without basic constraints is good, because old version 1 roots have no extensions. When a CA set has two anchors with the issuer name, the SDK tries both.
 
 `mcp.tls.verify.verifyChain` takes the chain, the trust policy and a `ChainOptions` with an explicit purpose:
 
@@ -444,7 +448,7 @@ Limits:
 `mcp.tls.server.Config` has these fields:
 
 - `chains`: one or more certificate chains. The first one is the default.
-- `select_chain`: a function that picks a chain for a server name. The default picks the first chain whose leaf names the host.
+- `select_chain`: a function that picks a chain for a server name. Without it, the server uses the three steps of [Server options](#server-options).
 - `alpn`: the application protocols in preference order. Empty turns ALPN off.
 - `require_alpn`: reject a client that negotiates no protocol.
 - `cipher_suites`: the cipher suites in preference order.
@@ -464,7 +468,7 @@ The ClientHello of the client has a fixed buffer. Thus each ALPN name has 1 to 2
 
 `mcp.tls.PrivateKey` has these declarations for RSA:
 
-- `Kind` has the value `rsa`.
+- `Kind` has the values `rsa` and `rsa_pss`.
 - `schemes()`: the signature schemes of the key in preference order.
 - `signScheme()`: sign with one scheme of `schemes()`. Another scheme gives `error.SigningFailed`.
 - `max_public_key_len`: the size of the buffer for `publicKeyBytes`. This value replaces the fixed size of 97 bytes.
@@ -486,13 +490,13 @@ The module `mcp.tls.rsa` has the RSA key type, the PKCS#1 parser and the EMSA-PS
 - Interop tests run `openssl s_client` against an RSA 2048 server with each RSA-PSS hash and with an offer of only PKCS#1 v1.5 schemes. With OpenSSL 3.5 or later, `openssl s_client` also negotiates X25519MLKEM768 with an RSA 3072 server, in the first flight and after a HelloRetryRequest.
 - With OpenSSL 3.5 or later, the SDK client runs against `openssl s_server` with an RSA 3072 key. The runs force SHA-384 and SHA-512, and use X25519MLKEM768 in the first flight and after a HelloRetryRequest. With an older OpenSSL, this test does not run.
 - The fuzz target of the TLS parsers also covers the PKCS#1 parser and the server side of the hybrid group.
-- The MCP client runs over HTTPS with the CA set, a pinned leaf and a client certificate.
+- The MCP client runs over HTTPS with the CA set, a pinned leaf and a client certificate. It also runs with AEGIS and record padding.
 - Loopback tests cover the chain choice of the client and of the server from the CA names, with and without a HelloRetryRequest. They also cover a CertificateRequest with 500 and 600 names. Interop tests check the names with `openssl s_client` and `openssl s_server` in both directions.
 - Loopback and interop tests cover RSA-PSS server and client keys, and RSASSA-PSS certificate signatures.
 - Fixture tests cover each name form of the name constraints, and excluded and permitted subtrees. They also cover two constrained CAs, a self-issued CA and a critical form that the SDK cannot check. Handshake tests cover a permitted and an excluded leaf.
 - Fixture tests cover CRLs (current, stale, delta, with an unknown critical extension) and OCSP responses (good, revoked, unknown, stale, from a delegated responder, from a responder without `OCSPSigning`). Handshake tests cover a revoked server and client certificate, and stapling between the SDK peers and against `openssl s_server` and `openssl s_client`.
 - Regression tests cover the extended key usage of each role and an intermediate without basic constraints. They also cover a leaf with only a common name and a root with a new key. Other regression tests cover duplicate or trailing extension data in the ClientHello.
-- The fuzz targets cover the CA name list, the RSASSA-PSS parameters, the name constraints and the extended key usage. They also cover the parsers of CRLs, times and OCSP responses.
+- The fuzz target of the TLS parsers also covers the CA name list, the RSASSA-PSS parameters, the name constraints and the extended key usage. It also covers the parsers of CRLs, times and OCSP responses.
 - Loopback tests cover a HelloRetryRequest with a cookie, with and without a key share. `openssl s_client` sends back the cookie of the SDK server.
 - A stateful fuzz target sends records with each padding policy, gives them to the receiver in pieces of each size, and changes one byte.
 

@@ -4,7 +4,7 @@
 
 The stdio transport carries JSON-RPC messages over the standard input and the standard output of a process<sup>[1](#ref-1)</sup>. The server reads one message per line and writes one message per line. The client starts the server as a child process and manages its life. This page describes the server side and the client side of the SDK.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The cancellation log, the shutdown flag of the cancel token and the default request timeout: zig-sdk 0.2.0.
 
 ## Framing
 
@@ -45,7 +45,7 @@ Requests run at the same time, up to `limits.max_in_flight_requests` (256). When
 
 After a cancellation by the client, the server writes nothing more for that request. A handler that ignores the cancellation and returns a result gets no response out.
 
-When the standard input ends, the server ends each listen stream<sup>[3](#ref-3)</sup>. A listen stream that the server ends gets a result and then a `notifications/cancelled` notification with the reason "server shutdown". Only a listen stream that the server ends at shutdown gets this notification. The server knows a shutdown from a flag of the cancel token (`CancelToken.shutdown`), not from the reason text. Thus a client cancellation with the reason "server shutdown" stays a client cancellation. Then the server waits for the requests in flight and returns.
+When the standard input ends, the server ends each listen stream<sup>[3](#ref-3)</sup>. A listen stream that the server ends gets a result and then a `notifications/cancelled` notification with the reason "server shutdown". Only a listen stream that the server ends at shutdown gets this notification. The server knows a shutdown from a flag of the cancel token (`CancelToken.server_shutdown`), not from the reason text. Thus a client cancellation with the reason "server shutdown" stays a client cancellation. Then the server waits for the requests in flight and returns.
 
 ## The client
 

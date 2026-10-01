@@ -4,7 +4,7 @@
 
 The gRPC binding is a custom transport under the custom transport rules of the specification<sup>[1](#ref-1)</sup>. It keeps the JSON-RPC message format, the request patterns and the per-request metadata. The server can also serve the typed service of the Google Cloud proto files on the same port, see [The typed binding](#the-typed-binding). This page is the normative description of the binding. The SDK provides protobuf, HPACK, HTTP/2 and gRPC itself, with no dependency.
 
-**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.1.0. The typed binding: the Google Cloud proto files of release v0.2.0, zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.1.0. The typed binding: the Google Cloud proto files of release v0.2.0, zig-sdk 0.2.0. The nested header annotations, the header value checks and the default timeout: the same release.
 
 ## The service
 
@@ -55,7 +55,7 @@ A JSON-RPC error that ends a call before any message travels in headers-only tra
 | `mcp-error-code` | The JSON-RPC error code in decimal. |
 | `mcp-error-bin` | The JSON-RPC error response, base64. |
 
-The client delivers the decoded error response to the application, so the application sees the same `error.Rpc` as on the other transports. An error inside a request that runs is an ordinary JSON-RPC error response message, followed by `grpc-status: 0`.
+The SDK server ends a call in this way only for an error that it finds before the handler runs: `-32700`, `-32600`, `-32020` and `-32022`. The client delivers the decoded error response to the application, so the application sees the same `error.Rpc` as on the other transports. An error inside a request that runs is an ordinary JSON-RPC error response message, followed by `grpc-status: 0`.
 
 Other cases:
 
@@ -77,9 +77,9 @@ Other cases:
 | Limit | Default | On overflow |
 | --- | --- | --- |
 | Concurrent streams per connection | `limits.max_in_flight_requests` (256) | `REFUSED_STREAM` |
-| Frame size | 16384 octets | Connection error `FRAME_SIZE_ERROR` |
+| Frame size | 16384 octets | Connection error `PROTOCOL_ERROR` |
 | Header list | 8 KiB | `ENHANCE_YOUR_CALM` |
-| Header block across `CONTINUATION` frames | 32 KiB | Connection error |
+| Header block across `CONTINUATION` frames | 32 KiB | Connection error `PROTOCOL_ERROR` |
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |
 
 ## Steps: serve gRPC
@@ -169,7 +169,7 @@ client.connect(channel.transport());
 - The MCP client runs over the channel against the SDK server. The tests cover discovery, tools with progress, mirrored metadata and multi round-trip requests. They also cover errors in the trailers, deadlines, a listen stream and TLS with ALPN `h2`.
 - A raw HTTP/2 client checks the unknown path, the wrong content type and missing metadata.
 - Each typed message makes a round trip with each field, with unknown fields and with each prefix of its bytes. The MCP client runs all eight typed RPCs against the SDK server, with multi round-trip calls, errors, deadlines and the tunnel fallback.
-- The CI job `grpc-interop` calls all eight typed RPCs from `@grpc/grpc-js` with the vendored proto files.
+- The CI job `grpc-interop` calls the tunnel from a Node `http2` peer and from `curl` over HTTP/2. It also calls all eight typed RPCs from `@grpc/grpc-js` with the vendored proto files.
 
 ## References
 

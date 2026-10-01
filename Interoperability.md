@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is either the official conformance suite or a tool that the GitHub runners already have. The repository has no third-party code.
+This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is the official conformance suite, a tool that the GitHub runners already have, or `@grpc/grpc-js` with `@grpc/proto-loader`. The CI job installs these two packages from npm at pinned versions. The repository has no third-party code, except the licensed test fixtures in `test/fixtures/`.
 
-**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to zig-sdk 0.2.0.
+**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to zig-sdk 0.2.0. The tests of AEGIS, record padding, the CA names, RSA-PSS keys, OCSP staples and the HelloRetryRequest cookie apply to the same release. The unscored scenarios in CI, the authorization server scenarios, the typed gRPC binding and WebSocket apply to the same release.
 
 ## Protocol
 
@@ -17,10 +17,10 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 
 | Peer | What is checked | Where |
 | --- | --- | --- |
-| Zig standard library TLS client | Handshake and echo with each key type except Ed25519, RSA 2048 and RSA 3072 included, and each cipher suite. X25519MLKEM768 negotiates. | `zig build test` |
-| `openssl s_client` | Chain verification, ALPN, a HelloRetryRequest with `X448:P-384`, TLS 1.2 refusal. An RSA 2048 server with each RSA-PSS hash, and the refusal of an offer with only PKCS#1 v1.5 schemes. | `zig build test` when OpenSSL is installed, not LibreSSL |
+| Zig standard library TLS client | Handshake and echo with each key type except Ed25519, RSA 2048 and RSA 3072 included, and each cipher suite, the AEGIS suites included. X25519MLKEM768 negotiates. The client removes the record padding of the SDK server. | `zig build test` |
+| `openssl s_client` | Chain verification, ALPN, a HelloRetryRequest with `X448:P-384`. An RSA 2048 server with each RSA-PSS hash, and the refusal of an offer with only PKCS#1 v1.5 schemes. An `id-RSASSA-PSS` server key with each `rsa_pss_pss` hash. The cookie of a HelloRetryRequest and record padding. The CA names in both directions, and a stapled OCSP response. | `zig build test` when OpenSSL is installed, not LibreSSL |
 | `openssl s_client` 3.5 or later | X25519MLKEM768 with an RSA 3072 server, in the first flight and after a HelloRetryRequest | `zig build test` when OpenSSL 3.5 or later is installed |
-| `openssl s_server` | The SDK client verifies the chain and negotiates ALPN | `zig build test` when OpenSSL is installed |
+| `openssl s_server` | The SDK client verifies the chain and negotiates ALPN. Record padding and the chain for the CA names of the server. `id-RSASSA-PSS` keys on both sides, and a stapled OCSP response. | `zig build test` when OpenSSL is installed, not LibreSSL |
 | `openssl s_server` 3.5 or later | The SDK client with an RSA 3072 server: RSA-PSS with SHA-384 and SHA-512, and X25519MLKEM768 in the first flight and after a HelloRetryRequest | `zig build test` when OpenSSL 3.5 or later is installed |
 | `curl` | A JSON and an SSE request over HTTPS | `zig build test` when a `curl` with TLS 1.3 is installed |
 
@@ -42,7 +42,7 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 ## Known gaps
 
 - No test against a gRPC implementation with a dynamic HPACK table on the peer side. The SDK decoder supports it. The encoder never uses it.
-- The hybrid key exchange has interop tests only with OpenSSL 3.5 or later. Older runners skip them.
+- The hybrid key exchange has interop tests with OpenSSL only when OpenSSL 3.5 or later is installed. Older runners skip them. The test with the Zig standard library client always runs.
 - The official suite has no scenarios for the Skills and Apps extensions. The unit tests use the examples of the specifications.
 - The Unix socket transport has no foreign peer in the tests. The tests use the SDK client and the SDK server.
 - The `curl` on macOS runners has no TLS 1.3, so the HTTPS test with `curl` does not run there.

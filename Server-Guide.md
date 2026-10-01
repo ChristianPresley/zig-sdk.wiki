@@ -4,7 +4,7 @@
 
 This page describes the server library: `mcp.Server`, the request context, the handlers and the options. The server obeys the server part of the specification<sup>[1](#ref-1)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The Skills and Apps extensions, the authorization extensions and the rate limits: zig-sdk 0.2.0. The regular expressions, the nested header annotations, the checks of input requests and the principal binding: the same release. The rate of progress notifications: the same release.
 
 ## Create a server
 
@@ -15,7 +15,7 @@ This page describes the server library: `mcp.Server`, the request context, the h
 | `info` | Name and version of the server. | Mandatory. |
 | `instructions` | Text for the model. | None. |
 | `capabilities` | Server capabilities. The SDK sets `tools`, `resources` and `prompts` when you register the first item. | Empty. |
-| `mrtr` | Which input kinds the server can ask for: `elicitation`, `sampling`, `sampling_tools`, `roots`. | All off. |
+| `mrtr` | Which input kinds the server can ask for: `elicitation`, `sampling`, `sampling_tools`, `roots`. | `elicitation` on, the others off. |
 | `request_state` | `sealed_ephemeral` seals the multi round-trip state with AES-256-GCM. `unprotected` sends it as is. | `sealed_ephemeral`. |
 | `invalid_args_policy` | `tool_error` returns a tool result with `isError`. `rpc_error` returns `-32602`. | `tool_error`. |
 | `structured_text_mirror` | Add a text block with the serialized `structuredContent` when the handler gave none. | On. |
@@ -24,6 +24,7 @@ This page describes the server library: `mcp.Server`, the request context, the h
 | `skills` | Enable the Skills extension. See [Skills Extension](Skills-Extension). | Off. |
 | `apps` | Advertise the MCP Apps extension. See [Apps Extension](Apps-Extension). | Off. |
 | `authorization_extensions` | Advertise the authorization extensions of the authorization server. See [Authorization](Authorization#authorization-extensions). | All off. |
+| `cache` | The `ttlMs` and the `cacheScope` of the results: `discover` for `server/discover`, `lists` for the lists, `reads` for the reads. | `ttlMs` 0 and `private`. |
 | `limits` | Sizes, counts and durations. See [Limits](#limits). | The defaults in `Limits.zig`. |
 
 ## Tools
@@ -74,8 +75,8 @@ Every handler receives `*mcp.RequestContext`. It gives you:
 - `io` and `gpa`.
 - `checkCancel()`: returns `error.Canceled` when the client canceled the request. On HTTP, a client that closes the connection also cancels the request.
 - `progress(value, total, message)`: sends a progress notification when the request has a progress token. The server sends at most `limits.max_progress_rate_per_s` (50) notifications per second for each request.
-- `principal()`: the authorization principal on HTTP and gRPC when the transport checked a bearer token, else null.
-- `log(level, logger, data)` and `logText(...)`: send a log message when the client asked for one with `logLevel`. The server drops a message over `rate_limits.log_messages` of the caller. Later, it sends one summary with the logger `rate_limit` and the count.
+- `principal()`: the authorization principal on HTTP, gRPC and WebSocket when the transport checked an access token, else null.
+- `log(level, logger, data)` and `logText(...)`: send a log message when the server declares `capabilities.logging` and the client asked for one with `logLevel`. The server drops a message over `rate_limits.log_messages` of the caller. Later, it sends one summary with the logger `rate_limit` and the count.
 - `hasClientCapability(path)` and `requireClientCapability(path)`.
 - `elicitResponse(key)`, `sampleResponse(key)`, `rootsResponse(key)` and `state(T)` for multi round-trip requests.
 
@@ -108,7 +109,7 @@ The server binds sealed `requestState` to the principal of the request: the issu
 
 ## Subscriptions
 
-The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, every stream ends with a result. On stdio, on a Unix socket and on WebSocket, a cancellation notification follows the result.
+The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. `notifyToolsListChanged`, `notifyPromptsListChanged`, `notifyResourcesListChanged` and `notifyResourceUpdated` publish an event directly. When the server stops, every stream ends with a result. On stdio, on a Unix socket and on WebSocket, a cancellation notification follows the result.
 
 ## Rate limits
 

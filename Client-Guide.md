@@ -4,7 +4,7 @@
 
 This page describes the client library: `mcp.Client`, the transports, the hooks and the request options. The client obeys the client part of the specification<sup>[1](#ref-1)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The Unix socket and WebSocket transports, `auth_provider`, the icons and the Skills and Apps methods: zig-sdk 0.2.0. The nested header annotations, the retry after `-32020`, the default timeout and the progress rate: the same release. The check of structured content and of input requests, and the credential of the cache: the same release.
 
 ## Create a client
 
@@ -18,7 +18,7 @@ defer client.deinit();
 client.connect(transport);
 ```
 
-The client stamps `_meta` on every request: the protocol version, the client info, the client capabilities and a progress token<sup>[2](#ref-2)</sup>. Its integer ids increase by one for each request.
+The client stamps `_meta` on every request: the protocol version, the client info, the client capabilities and a progress token<sup>[2](#ref-2)</sup>. With `Options.log_level`, it also sends the log level. Its integer ids increase by one for each request.
 
 ## Transports
 
@@ -28,10 +28,14 @@ The client stamps `_meta` on every request: the protocol version, the client inf
 | stdio with a child process | `mcp.transport.stdio.Client.spawn(io, gpa, .{ .argv = ... })` then `.transport()` |
 | Unix domain socket | `mcp.transport.unix.Client.connect(io, gpa, .{ .path = ... })` then `.transport()`. See [Transport Unix Socket](Transport-Unix-Socket). |
 | Streamable HTTP and HTTPS | `mcp.transport.HttpClient.init(io, gpa, .{ .url = ... })` then `.transport()`. For `https`, `tls = .{ .trust = ..., .identity = ... }` sets the trust policy and a client certificate. The default is the system trust store. See [TLS and Certificates](TLS-and-Certificates). |
+| WebSocket (`ws` and `wss`) | `mcp.transport.websocket.Client.init(io, gpa, .{ .url = ... })` then `.transport()`. See [Transport WebSocket](Transport-WebSocket). |
+| gRPC | `mcp_grpc.Channel.init(io, gpa, .{ .host = ..., .port = ... })` then `.transport()`. See [Transport gRPC](Transport-gRPC). |
 
 The stdio client demuxes responses by id, and notifications by progress token and subscription id. It sends `notifications/cancelled` when the timeout of a request expires or when the application cancels it. `close()` closes the standard input of the process and waits for it. `kill()` terminates it at once.
 
-The HTTP client opens one connection and sends one `POST` per request<sup>[3](#ref-3)</sup>. HTTPS runs on the SDK TLS client. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Header annotations](#header-annotations). It gives each SSE event to the caller when the event arrives.
+The HTTP client sends each request as one `POST` on its own connection<sup>[3](#ref-3)</sup>. It mirrors the method, the name or URI, and the annotated parameters into the `Mcp-*` headers with the base64 sentinel where needed<sup>[4](#ref-4)</sup>. It learns `x-mcp-header` annotations from `tools/list` and removes tools with invalid annotations from the list. See [Header annotations](#header-annotations). It gives each SSE event to the caller when the event arrives.
+
+HTTPS runs on the SDK TLS client. The `tls` option also sets the cipher suites (`cipher_suites`), the record padding (`padding`) and the revocation checks (`revocation`).
 
 See [Authorization](Authorization) for the `auth` and `auth_provider` options.
 
@@ -57,6 +61,8 @@ const prompt = try client.getPrompt(arena, "review", .{ .lang = "zig" }, .{});
 const raw = try client.requestAs(arena, MyResult, "server/discover", params, .{});
 ```
 
+The other typed methods are `discover`, `listResources`, `listResourceTemplates`, `listPrompts` and `complete`. `request` sends a method of the method table and parses its result type. `requestAs` returns a `Response` with the parsed result and the raw value.
+
 `RequestOptions` has:
 
 - `timeout`: the time for the whole request, with every multi round-trip round. Null uses `limits.request_timeout` (60 s). Progress notifications do not extend the timeout. When the time ends, the client cancels the request and returns `error.Timeout`.
@@ -79,7 +85,7 @@ A JSON-RPC error becomes `error.Rpc` with the error in `diagnostics.rpc_error`. 
 
 With `Options.cache.enabled`, the client keeps the results of discovery, list and read requests that carry a positive `ttlMs`<sup>[12](#ref-12)</sup>. The cache uses these rules:
 
-- A `private` result, and a result without `cacheScope`, belongs to one credential. The transport gives the credential: the bearer token on HTTP, or the `authorization` metadata on gRPC. The cache keeps the SHA-256 digest of the credential, not the credential.
+- A `private` result, and a result without `cacheScope`, belongs to one credential. The transport gives the credential: the access token on HTTP and WebSocket, or the `authorization` metadata on gRPC. The cache keeps the SHA-256 digest of the credential, not the credential.
 - The cache serves a private result only for the same credential. When the credential changes, the cache drops the private results.
 - A request with `requestState` or `inputResponses` does not use the cache.
 - After an error `-32602` for a request with a cursor, the cache drops the cached pages of that list.

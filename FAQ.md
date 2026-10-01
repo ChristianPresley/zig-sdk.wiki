@@ -4,7 +4,7 @@
 
 Short answers to the questions that come up first.
 
-**Applies to:** zig-sdk 0.1.0.
+**Applies to:** zig-sdk 0.1.0. The answers that name version 0.2.0 apply to zig-sdk 0.2.0.
 
 ## Which MCP revision does the SDK speak?
 
@@ -12,7 +12,7 @@ Only 2026-07-28. Older revisions had an `initialize` handshake and sessions. Thi
 
 ## Does the SDK have dependencies?
 
-No. It needs Zig 0.16.0 and nothing else. TLS, HTTP/2, HPACK and protobuf are in the tree. The test fixtures from the MCP repository and the RFC 7541 tables are data, not code.
+No. It needs Zig 0.16.0 and nothing else. TLS, HTTP/2, HPACK, protobuf, WebSocket and a D-Bus client are in the tree. The test fixtures from the MCP repository, the JSON Schema Test Suite and the proto files of the typed gRPC binding are data, not code. The RFC 7541 tables are also data.
 
 ## Can I use the standard library TLS client instead of the SDK client?
 

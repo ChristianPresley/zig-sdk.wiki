@@ -2,31 +2,31 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-Every size, count and time limit of the SDK lives in `mcp.Limits`, with a default and one documented overflow behavior. A server gets its limits from `Server.Options.limits`. A client gets them from `Client.Options.limits`. This page lists them with the security defaults of the transports. See [Threat Model](Threat-Model) for the reasons.
+Most size, count and time limits of the SDK live in `mcp.Limits`, with a default and one documented overflow behavior. The gRPC transport, the TLS code and the authorization server have their own limits. A server gets its limits from `Server.Options.limits`. A client gets them from `Client.Options.limits`. This page lists them with the security defaults of the transports. See [Threat Model](Threat-Model) for the reasons.
 
-**Applies to:** zig-sdk 0.1.0.
+**Applies to:** zig-sdk 0.1.0. The rate limits, the Unix socket, WebSocket, the skills, the icons, the regular expressions, the typed gRPC messages and the authorization server: zig-sdk 0.2.0. The checks of the URI template limits: the same release.
 
 ## Messages and requests
 
 | Limit | Default | On overflow |
 | --- | --- | --- |
-| `json_max_depth` | 64 | `-32700` |
+| `json_max_depth` | 64 | `-32700`. Version 0.2.0 does not check this limit. |
 | `max_in_flight_requests` | 256 | The reader waits. On gRPC: `REFUSED_STREAM`. |
 | `max_listen_subscriptions` | 1024 | `-32603` |
 | `max_resource_subscription_uris` | 1024 | `-32603` |
-| `max_filter_bytes` | 64 KiB | `-32603` |
+| `max_filter_bytes` | 64 KiB | `-32603`. Version 0.2.0 does not check this limit. |
 | `max_progress_rate_per_s` | 50 per second for each request | The server does not send the notification. The client does not give it to `on_progress`. |
 | `request_timeout` | 60 s | The timeout of a client request without `RequestOptions.timeout`. The client cancels the request with `error.Timeout`. A listen stream has no default timeout. |
 | `max_total_timeout` | 600 s | The upper limit of a request timeout without `RequestOptions.max_total_timeout`. The client cancels the request with `error.Timeout`. Progress does not extend a timeout. |
 | `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. |
 | `max_lost_stream_retries` | 3 | The client does not re-issue the lost request again. |
-| `cancel_notify_timeout` | 5 s | The client drops the `notifications/cancelled` message. |
+| `cancel_notify_timeout` | 5 s | The client drops the `notifications/cancelled` message. Version 0.2.0 does not use this limit. |
 | `request_state_ttl` | 600 s | The server rejects the sealed request state with `-32602`. |
 | `page_size` | 100 | The server divides lists into pages. |
 | `max_auto_pages` | 64 | The client stops an automatic list refresh, for example the `tools/list` refresh after `-32020`. |
 | `completion_max_values` | 100 | The server sends the first values and `hasMore`. |
 | `mrtr_max_rounds_client` | 10 | `error.TooManyRounds` |
-| `max_step_up_attempts` | 3 | The authorization flow stops with an error. |
+| `max_step_up_attempts` | 3 | Version 0.2.0 does not use this limit. Each authorization client has its own option `max_step_up_attempts` with the default 3. Over it, the client stops with `error.TooManyAttempts`. |
 
 ## Rate limits
 
@@ -37,7 +37,9 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `rate_limits.log_messages` | Off | The server drops the message and counts it. Before the next message that the limit admits, the server sends one summary with the count. |
 | `rate_limits.max_callers` | 4096 | The server forgets the bucket that it used least recently. |
 
-Each limit is a token bucket with `count` tokens in each `period` and at most `burst` tokens. The caller of a request is the principal: the issuer, the subject and the client of the token. Without a principal, the caller is the IP address of the client on HTTP, gRPC and WebSocket. All IPv6 addresses of one /64 network are one caller. On stdio and on a Unix socket, the caller is the connection. `ToolDef.rate_limit` gives one tool its own bucket for each caller.
+Each limit is a token bucket with `count` tokens in each `period` and at most `burst` tokens. The caller of a request is the principal: the issuer, the subject and the client of the token. Without a principal, the caller is the IP address of the client on HTTP, gRPC and WebSocket. All IPv6 addresses of one /64 network are one caller. On stdio and on a Unix socket, the caller is the connection.
+
+`ToolDef.rate_limit` gives one tool its own bucket for each caller. `Server.rateLimitStats` gives the counters.
 
 The specification defines no error code for a rate limit, and it reserves the codes from `-32000` to `-32099`. Thus the SDK uses `-31429`. Behind a reverse proxy, all clients without a token have the address of the proxy and share one bucket. Use authorization in this configuration.
 
@@ -77,10 +79,10 @@ The upgrade request obeys `http.max_head_bytes`. The server checks `Origin` and 
 | `http.max_body_bytes` | 4 MiB | HTTP 413 |
 | `http.max_head_bytes` | 16 KiB | HTTP 431 |
 | `http.max_connections` | 256 | The accept loop waits. |
-| `http.idle_timeout` | 60 s | The connection closes. |
-| `http.head_timeout` | 10 s | The connection closes. |
+| `http.idle_timeout` | 60 s | The connection closes. Version 0.2.0 does not use this limit. |
+| `http.head_timeout` | 10 s | The connection closes. Version 0.2.0 does not use this limit. |
 | `http.sse_keepalive` | 15 s | A comment line keeps the stream open. |
-| `http.listen_ack_timeout` | 10 s | The client closes the stream with an error. |
+| `http.listen_ack_timeout` | 10 s | The client closes the stream with an error. Version 0.2.0 does not use this limit. |
 | `http.max_redirect_hops` | 3 | The icon fetcher gives `error.TooManyRedirects`. |
 
 The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` against loopback names. It answers `GET` and `DELETE` with 405. It requires a bearer token when the `auth` option is set. `reuse_address` is off. When a client closes the connection, the server cancels the request and closes the connection.
@@ -136,18 +138,36 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 
 | Limit | Default | On overflow |
 | --- | --- | --- |
-| `uri_template.max_template_bytes` | 64 KiB | The registration fails with `error.InvalidUriTemplate`. Version 0.1.0 does not check this limit. |
+| `uri_template.max_template_bytes` | 64 KiB | The registration fails with `error.InvalidUriTemplate`. Version 0.1.0 did not check this limit. |
 | `uri_template.max_expressions` | 256 | The registration fails with `error.InvalidUriTemplate`. |
-| `uri_template.max_uri_bytes` | 64 KiB | A longer URI matches no template. `resources/read` gives the error for an unknown resource. Version 0.1.0 does not check this limit. |
+| `uri_template.max_uri_bytes` | 64 KiB | A longer URI matches no template. `resources/read` gives the error for an unknown resource. Version 0.1.0 did not check this limit. |
+
+## Authorization server
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `limits.max_body_bytes` | 64 KiB | HTTP 413 with `invalid_request` |
+| `limits.max_parameters` | 64 | HTTP 400 with `invalid_request` |
+| `limits.max_parameter_bytes` | 8 KiB | HTTP 400 with `invalid_request` |
+| `limits.max_scopes` | 64 | `invalid_scope` |
+| `limits.max_state_bytes` | 1024 bytes | The server redirects with `invalid_request`. |
+| `memory_limits.max_clients` | 10000 | The store removes the expired records. When no record expired, it refuses the new record with `error.StoreFull`. |
+| `memory_limits.max_codes` | 10000 | The same as `max_clients`. |
+| `memory_limits.max_refresh_tokens` | 100000 | The same as `max_clients`. |
+| `memory_limits.max_jti` | 100000 | The same as `max_clients`. |
+
+`AuthorizationServer.Options` has the fields `limits` and `memory_limits`. The `memory_limits` apply to the `MemoryStore`. See [Authorization Server](Authorization-Server).
 
 ## TLS
 
 | Limit | Value | On overflow |
 | --- | --- | --- |
-| Handshake message | 16 KiB on the server, 64 KiB plus 4 KiB on the client | `decode_error` alert |
+| Handshake message | 16 KiB on the server. On the client, 84 KiB: 64 KiB for the certificate chain, 16 KiB for an OCSP response and 4 KiB. | `decode_error` alert |
 | Certificate chain | 8 certificates, 64 KiB | `bad_certificate` alert |
 | Plaintext compatibility records | 4 | `unexpected_message` alert |
 | Records per key | 2^24 | The keys rotate with `KeyUpdate`. |
+| HelloRetryRequest cookie | 8 KiB on the client | `illegal_parameter` alert |
+| Client options | ALPN names of 1 to 255 bytes, at most 1024 bytes of ALPN names, 16 cipher suites and 16 groups | `error.TlsInvalidOptions` before the client sends a message |
 
 ## Security defaults in short
 

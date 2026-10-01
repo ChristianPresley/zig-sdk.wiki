@@ -4,7 +4,7 @@
 
 This page explains the protocol model of MCP revision 2026-07-28 and the words this wiki uses for it. The revision made the protocol stateless<sup>[1](#ref-1)</sup>. Each request carries everything the server needs.
 
-**Applies to:** MCP 2026-07-28.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The timeouts, the rate of progress notifications, the principal binding of `requestState` and the credential of the client cache: zig-sdk 0.2.0. The Unix socket transport and the WebSocket transport: the same release.
 
 ## Messages
 
@@ -41,7 +41,7 @@ A client cancels a request with `notifications/cancelled` on stdio, on a Unix so
 
 The SDK client gives each request a timeout. The default is `limits.request_timeout` (60 s), and the upper limit is `limits.max_total_timeout` (600 s). Progress notifications do not extend the timeout. A listen stream has no default timeout. At the end of the timeout, the client cancels the request.
 
-The server and the client limit the progress notifications of one request to `limits.max_progress_rate_per_s` (50) per second<sup>[10](#ref-10)</sup>. The other notifications do not go out, or do not get to the application.
+The server and the client limit the progress notifications of one request to `limits.max_progress_rate_per_s` (50) per second<sup>[10](#ref-10)</sup>. The server does not send the progress notifications over this rate, and the client does not give them to the application.
 
 ## Caching
 

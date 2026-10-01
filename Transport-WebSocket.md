@@ -1,6 +1,6 @@
 # Transport WebSocket
 
-<!-- ste: descriptive | reviewed: 2026-10-01 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 The WebSocket binding carries MCP on connections of RFC 6455<sup>[1](#ref-1)</sup>. It is a custom transport under the custom transport rules of the specification<sup>[2](#ref-2)</sup>. It keeps the JSON-RPC message format, the message patterns and the metadata model of each request. This page is the normative description of the binding. The binding is in the module `mcp.transport.websocket` and has no dependency.
 
@@ -105,7 +105,7 @@ client.connect(ws.transport());
 3. Add `.auth_provider` or `.auth` for tokens. Add `.origin` to send an `Origin` header.
 4. Give `transport()` to `mcp.Client`. The first request opens the connection.
 
-The client connects again when the connection is gone. `close()` sends the code 1000 and waits for the server to close the connection. `client_cli ws <url> -- list` lists the tools of a server.
+The client connects again when the connection is gone. `close()` sends the code 1000 and waits for the server to close the connection. `client_cli ws <url> -- list` lists the tools of a server. The example `websocket_server` listens on `ws://127.0.0.1:3001/mcp`. Run it with `zig build run-websocket_server`.
 
 ## Tests
 

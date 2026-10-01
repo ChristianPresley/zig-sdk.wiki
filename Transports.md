@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding, a Unix socket transport and a WebSocket transport. This page compares the transports and links to the page of each one.
+A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding with two services, a Unix socket transport and a WebSocket transport. This page compares the transports and links to the page of each one.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The typed gRPC binding, the Unix socket transport and the WebSocket transport: zig-sdk 0.2.0.
 
 ## Overview
 
@@ -13,7 +13,8 @@ A transport carries JSON-RPC messages between a client and a server. Revision 20
 | stdio | `mcp.transport.stdio.serve` | `mcp.transport.stdio.Client.spawn` | [Transport stdio](Transport-stdio) |
 | Streamable HTTP | `mcp.transport.http.Server` | `mcp.transport.HttpClient` | [Transport Streamable HTTP](Transport-Streamable-HTTP) |
 | HTTPS | The HTTP server with the `tls` option | The HTTP client with an `https` URL | [TLS and Certificates](TLS-and-Certificates) |
-| gRPC | `mcp_grpc.Server` | `mcp_grpc.Channel` | [Transport gRPC](Transport-gRPC) |
+| gRPC tunnel | `mcp_grpc.Server` | `mcp_grpc.Channel` | [Transport gRPC](Transport-gRPC) |
+| gRPC typed | `mcp_grpc.Server` with `bindings.typed` | `mcp_grpc.TypedChannel` | [Transport gRPC](Transport-gRPC#the-typed-binding) |
 | Unix socket | `mcp.transport.unix.Server` | `mcp.transport.unix.Client.connect` | [Transport Unix Socket](Transport-Unix-Socket) |
 | WebSocket | `mcp.transport.websocket.Server` | `mcp.transport.websocket.Client` | [Transport WebSocket](Transport-WebSocket) |
 | In-memory | `mcp.transport.memory.Harness` | `mcp.transport.memory.ClientLink` | This page |
@@ -45,11 +46,15 @@ The gRPC binding is a custom transport under the rules of the specification for 
 - Cancellation is `RST_STREAM(CANCEL)`.
 - Metadata mirrors the HTTP headers in lowercase: `mcp-protocol-version`, `mcp-method`, `mcp-name`, `mcp-param-*` and `authorization`.
 
+The server can also serve the typed service `model_context_protocol.Mcp` of the Google Cloud proto files on the same port. Each of its eight unary RPCs carries one MCP request as a typed message. `mcp_grpc.TypedChannel` is its client.
+
 The binding is in the module `mcp_grpc`, with its own protobuf, HPACK, HTTP/2 and gRPC layers. See [Transport gRPC](Transport-gRPC) for the normative description, the errors and the limits.
 
 ## Unix socket
 
-The Unix socket transport is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the stdio framing on a stream socket at a file system path. The server accepts many connections, and each connection behaves as one stdio peer. The server sets the mode `0600` on the socket file. See [Transport Unix Socket](Transport-Unix-Socket).
+The Unix socket transport is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the stdio framing on a stream socket at a file system path. The server accepts many connections, and each connection behaves as one stdio peer.
+
+On POSIX systems the server sets the mode `0600` on the socket file. On Windows it gives the socket file an access control list for the user only. The directory of the socket must be private. See [Transport Unix Socket](Transport-Unix-Socket).
 
 ## WebSocket
 

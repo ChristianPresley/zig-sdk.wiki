@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and four transports. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
+zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and five transports: stdio, Streamable HTTP, gRPC, Unix socket and WebSocket. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
 **Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The rows that name version 0.2.0 apply to zig-sdk 0.2.0 and later.
 
@@ -44,14 +44,14 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
 - [Transports](Transports) compares stdio, Streamable HTTP, HTTPS, the gRPC binding, the Unix socket transport and the WebSocket transport. A page for each transport describes it: [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP), [Transport gRPC](Transport-gRPC), [Transport Unix Socket](Transport-Unix-Socket) and [Transport WebSocket](Transport-WebSocket).
-- [Resource Templates](Resource-Templates) describes the URI templates of resources.
+- [Resource Templates](Resource-Templates) describes the URI templates of resources. [JSON Schema Support](JSON-Schema-Support) describes the validator of tool arguments and structured output.
 - [Authorization](Authorization) describes the OAuth clients and the checks of a protected server. [Authorization Server](Authorization-Server) describes the authorization server.
 - [TLS and Certificates](TLS-and-Certificates) describes the TLS 1.3 server and client, and the checks of certificates.
 - [Tasks Extension](Tasks-Extension), [Skills Extension](Skills-Extension) and [Apps Extension](Apps-Extension) describe the optional extensions.
-- [API Reference](API-Reference) links the reference of each module on the documentation site.
+- [API Reference](API-Reference) links the reference of each module on the documentation site. [Examples](Examples) describes the example programs.
 - [Deploy Reverse Proxy](Deploy-Reverse-Proxy) tells you how to put the HTTP server behind nginx or Caddy.
 - [Conformance](Conformance) shows the results of the official conformance suite.
-- [Threat Model](Threat-Model) maps the security requirements to modules and tests.
+- [Threat Model](Threat-Model) maps the security requirements to modules and tests. [Limits and Security](Limits-and-Security) lists the limits and their default values.
 - [Roadmap](Roadmap) lists the milestones. [Release Notes](Release-Notes) lists the changes of each release.
 
 ## How the wiki is written

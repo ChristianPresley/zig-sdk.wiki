@@ -93,7 +93,7 @@ A client declares the extension on each request in `_meta["io.modelcontextprotoc
 
 - `tools/list` gives the tools without `_meta.ui` and without the old key `ui/resourceUri`. When no other key stays, the tool has no `_meta`.
 - `tools/list` does not give the tools that only a view can call.
-- A `tools/call` of such a tool gives error `-32602` with the message "Unknown tool".
+- A `tools/call` of such a tool gives error `-32602` with the message `Unknown tool: NAME`, as for a tool that does not exist.
 
 The fallback applies only to tools with `ToolDef.ui`. The server does not filter `resources/list`. With the option off, every client gets the full metadata.
 

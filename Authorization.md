@@ -4,7 +4,7 @@
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers. The SDK also has an authorization server, see [Authorization Server](Authorization-Server).
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release. DPoP and workload identity federation: the same release. Refresh tokens and the token storage: the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `application_type`, `lastFailure`, `token_type`, the scope hierarchies and the principal binding: the same release. DPoP, workload identity federation and the `auth` option of the WebSocket server: the same release. Refresh tokens and the token storage: the same release.
 
 ## Use the client
 
@@ -71,7 +71,7 @@ The client keeps the refresh token and the expiry of each token response. A refr
 - The refresh request has `grant_type=refresh_token`, the `resource` indicator and the granted scope. The client never asks for a wider scope than the grant has.
 - The client authenticates as for the code exchange. With `dpop`, the request has a DPoP proof, because the refresh token of a public client works only with its key.
 - A new refresh token in the response replaces the old one. Without one, the client keeps the old refresh token.
-- When the server refuses the refresh token with `invalid_grant`, the client discards the tokens and runs the authorization code flow. When the server refuses the client with `invalid_client`, the client also discards the registration.
+- When the server refuses the refresh token with `invalid_grant`, `unauthorized_client`, `unsupported_grant_type` or `invalid_scope`, the client discards the tokens and runs the authorization code flow. When the server refuses the client with `invalid_client`, the client also discards the registration.
 
 `lastFailure` gives the step `refresh` for a refused refresh request. The authorization server decides if it issues refresh tokens. The client asks for `offline_access` when the server lists it.
 
@@ -160,11 +160,13 @@ With the `auth` option the HTTP server does this:
 - A token without a required scope gets `403` with `error="insufficient_scope"` and the full scope list.
 - A valid token puts a principal into the request context. A handler reads it with `ctx.principal()`. The principal has the issuer, the subject, the client id and the scopes of the token.
 
-The gRPC server has the same `auth` option, and `ctx.principal()` works there too. The server checks the token before it reads the body. The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
+The gRPC server has the same `auth` option, and `ctx.principal()` works there too. The server checks the token before it reads the body. The WebSocket server also has the `auth` option. It checks the token one time, at the upgrade request, see [Transport WebSocket](Transport-WebSocket). The raw token never reaches a handler<sup>[11](#ref-11)</sup>.
 
 The server binds sealed `requestState` to the principal: the issuer, the subject and the client id. When another principal sends the state back, the request gets `-32602` with the reason `invalid_request_state`. Thus one user cannot continue the multi round-trip request of another user.
 
-`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, ES384, EdDSA, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. When the options set `issuer` and `audience`, it requires them. The `audience` comparison ignores the case of the scheme and the host, but not the case of the path. `mcp.auth.jwt.parseJwks` reads the keys from a JWK set, see [Validate an ID-JAG](#validate-an-id-jag). `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
+`JwtVerifier` verifies JSON Web Tokens<sup>[12](#ref-12)</sup> with HS256, ES256, ES384, EdDSA, RS256 or PS256 keys. It checks `exp`, `nbf` and `iat` with a skew of 60 seconds. When the options set `issuer` and `audience`, it requires them. The `audience` comparison ignores the case of the scheme and the host, but not the case of the path.
+
+With `token_type`, the verifier also checks the `typ` header, for example `at+jwt` for the tokens of the [Authorization Server](Authorization-Server). `mcp.auth.jwt.parseJwks` reads the keys from a JWK set, see [Validate an ID-JAG](#validate-an-id-jag). `TokenVerifier` is an interface, so an application can plug in token introspection or another scheme.
 
 ### Scope hierarchies
 
@@ -207,15 +209,17 @@ var server = try mcp.Server.init(gpa, io, .{
 
 ### Client authentication
 
-`mcp.auth.ClientAuth` tells how a client authenticates at a token endpoint. Both extensions use it.
+`mcp.auth.ClientAuth` tells how a client authenticates at a token endpoint. `ClientCredentials`, `EnterpriseClient` and `WorkloadIdentity` use it.
 
 - `none`: a public client. The client sends `client_id` in the request body. `ClientCredentials` refuses it with `error.ClientAuthenticationRequired`.
 - `client_secret`: a client id and a secret. The client uses `client_secret_basic` when the server lists it or lists no methods, else `client_secret_post`. Set `method` to use one method only. When the server does not list the method, the client stops with `error.AuthMethodUnsupported`.
 - `private_key_jwt`: a signed JWT assertion<sup>[14](#ref-14)</sup>. The `iss` and `sub` claims are the client id. The `aud` claim is the value of `audience`, else the issuer identifier of the authorization server. The assertion has a random `jti`, and the default lifetime (`lifetime_seconds`) is 300 seconds.
 
-Only `client_secret_post` puts `client_id` in the request body. With `client_secret_basic` and `private_key_jwt`, the body has no `client_id`.
+With `none` and `client_secret_post`, the request body has `client_id`. With `client_secret_basic` and `private_key_jwt`, the body has no `client_id`.
 
-`mcp.auth.jwt.SigningKey.fromPem(gpa, text)` loads the first PKCS#8, SEC1 or PKCS#1 private key of a PEM text. `SigningKey.fromDer(bytes)` loads a DER key. The key signs with ES256, ES384, EdDSA (Ed25519) or RS256. `usePss()` changes an RS256 key into a PS256 key. An RSA key has 2048 to 4096 bits. The client stops with `error.SigningAlgorithmUnsupported` when the server lists signing algorithms and the algorithm of the key is not one of them.
+`mcp.auth.jwt.SigningKey.fromPem(gpa, text)` loads the first PKCS#8, SEC1 or PKCS#1 private key of a PEM text. `SigningKey.fromDer(bytes)` loads a DER key. The key signs with ES256, ES384, EdDSA (Ed25519) or RS256. `usePss()` changes an RS256 key into a PS256 key. A PKCS#8 key with the algorithm `id-RSASSA-PSS` gives PS256. When its parameters name a hash other than SHA-256, the load gives `error.UnsupportedKey`.
+
+An RSA key has 2048 to 4096 bits. The client stops with `error.SigningAlgorithmUnsupported` when the server lists signing algorithms and the algorithm of the key is not one of them.
 
 ## Use client credentials
 
@@ -296,7 +300,7 @@ When the access token expires soon, the client sends the held ID-JAG again while
 
 ## Validate an ID-JAG
 
-An application that runs its own authorization server validates the ID-JAG of a JWT bearer grant with `mcp.auth.IdJagValidator`. The validator applies the processing rules of the ID-JAG draft<sup>[17](#ref-17)</sup> and of RFC 7521<sup>[19](#ref-19)</sup>.
+An application that runs its own authorization server validates the ID-JAG of a JWT bearer grant with `mcp.auth.IdJagValidator`. The validator applies the processing rules of the ID-JAG draft<sup>[17](#ref-17)</sup> and of RFC 7521<sup>[19](#ref-19)</sup>. The option `grants.id_jag` of the [Authorization Server](Authorization-Server) takes such a validator.
 
 ```zig
 const idp_keys = try mcp.auth.jwt.parseJwks(arena, jwks_document);
@@ -378,9 +382,9 @@ The token verifier must give the `jkt` of the `cnf` claim in `Principal.confirma
 
 A nonce of `NonceIssuer` is an encrypted timestamp, so the server keeps no state. Each nonce is valid for 5 minutes (`lifetime_seconds`). Servers that share the key accept the nonces of each other. Without nonces, the window of 5 minutes limits the replay of a proof. For more protection, `verify.replay` takes a store that refuses a `jti` that it saw before.
 
-The gRPC binding accepts bearer tokens only. The DPoP extension is for HTTP transports.
+The gRPC binding accepts bearer tokens only. The Streamable HTTP transport and the WebSocket transport accept DPoP-bound tokens. On WebSocket, the proof is for the upgrade request, with the `htm` claim `GET`.
 
-An authorization server of the application checks the proof of a token request with `mcp.auth.dpop.verifyProof`. It puts `Proof.jkt` into the `cnf.jkt` claim of the token and answers with the `token_type` `DPoP`.
+An authorization server of the application checks the proof of a token request with `mcp.auth.dpop.verifyProof`. It puts `Proof.jkt` into the `cnf.jkt` claim of the token and answers with the `token_type` `DPoP`. The [Authorization Server](Authorization-Server) of the SDK does these steps for each grant.
 
 ## Use workload identity federation
 
@@ -412,7 +416,7 @@ When the server refuses the JWT, the flow stops with `error.TokenRequestFailed`.
 
 ## Validate a workload JWT
 
-An application that runs its own authorization server validates the workload JWT of a JWT bearer grant with `mcp.auth.WorkloadJwtValidator`.
+An application that runs its own authorization server validates the workload JWT of a JWT bearer grant with `mcp.auth.WorkloadJwtValidator`. The option `grants.workload` of the [Authorization Server](Authorization-Server) takes such a validator.
 
 ```zig
 var discovery: mcp.auth.workload_identity.KeyDiscovery = .init(io, gpa, .{});

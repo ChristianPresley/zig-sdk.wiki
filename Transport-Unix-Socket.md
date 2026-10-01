@@ -88,7 +88,7 @@ During `bind` the socket is in a private directory with an 11-byte name next to 
 
 Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory.
 
-When `Options.mode` has no group and other bits, the server gives the socket file a protected access control list. The list allows access only to the user of the process. Windows checks this list when a client connects. Another mode keeps the list that the file inherits from the directory.
+When `Options.mode` has no group and other bits, the server gives the socket file a protected access control list. The list allows access only to the user of the process. Windows checks this list when a client connects. When Windows does not set the list, `bind` fails with `error.AccessControlFailed`. Another mode keeps the list that the file inherits from the directory.
 
 On a target without Unix domain sockets, such as `wasm32-wasi`, `supported` is false. Then `bind` and `connect` return `error.Unsupported`.
 

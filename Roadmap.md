@@ -22,7 +22,7 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 | M9 gRPC | Protobuf, HTTP/2, HPACK, the gRPC binding | Done |
 | M10 Documentation and STE completion | Full dictionary, strict linter, all wiki pages | Done |
 | M11 Open and later items | The items in the next table | Done |
-| M12 The later items of the plan | The items of the table [Items of milestone M12](#items-of-milestone-m12) | In progress |
+| M12 The later items of the plan | The items of the table [Items of milestone M12](#items-of-milestone-m12) | Done, except the external review of the TLS code |
 
 ## Items of milestone M11
 
@@ -41,10 +41,11 @@ This page lists the milestones of the SDK and their state. The plan follows the 
 
 | Item | State |
 | --- | --- |
-| A release of the work of milestones M7 to M12 | Done. Release [0.2.0](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.2.0) has it. See [Release Notes](Release-Notes). |
+| A release of the work of milestones M10 to M12 | Done. Release [0.2.0](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.2.0) has it. See [Release Notes](Release-Notes). |
 | The `fuzz` job of the nightly workflow | Done in [pull request 7](https://github.com/ChristianPresley/zig-sdk/pull/7). On Zig 0.16.0 the fuzz path of the test runner of the toolchain does not compile, and the self-hosted backend emits no coverage table. The option `-Dfuzz` corrects both, and the job fuzzes with coverage. The first fuzz runs found a use of freed memory in the HPACK decoder and integer overflows in two TLS parsers. The same pull request corrects these defects. |
 | The protection of the Unix socket on Windows | Done in [pull request 8](https://github.com/ChristianPresley/zig-sdk/pull/8). The socket file has an access control list that allows access only to the user of the process. |
 | The directory check and the protected move of the Unix socket | Done in [pull request 9](https://github.com/ChristianPresley/zig-sdk/pull/9). The server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path after it applies the protection. |
+| The limits that release 0.2.0 declares but does not apply: `http.head_timeout`, `http.idle_timeout`, `http.listen_ack_timeout`, `json_max_depth`, `max_filter_bytes`, `cancel_notify_timeout` and `max_step_up_attempts` | Open. Without the HTTP time limits, a slow client can keep a connection open without end. See [Limits and Security](Limits-and-Security) and [Threat Model](Threat-Model#not-covered-yet). |
 
 ## Items of milestone M12
 

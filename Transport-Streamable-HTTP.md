@@ -4,7 +4,7 @@
 
 The Streamable HTTP transport carries each JSON-RPC request in one HTTP `POST`<sup>[1](#ref-1)</sup>. The server answers with one JSON message or with a stream of server-sent events (SSE). The HTTP headers mirror the method and the name of each request. This page describes the server side, the client side and the security defaults of the SDK.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. Nested header annotations, the header value checks, the cancellation at a closed connection, DPoP, `auth_provider` and status 429: zig-sdk 0.2.0.
 
 ## The server
 
@@ -31,7 +31,7 @@ The options:
 | `allowed_hosts` | empty | The host names that the server accepts in the `Host` header. Empty means loopback names and the bound address. |
 | `keepalive` | true | Send an SSE comment on a listen stream every `limits.http.sse_keepalive` (15 s). |
 | `tls` | null | Serve HTTPS with this TLS 1.3 server. See [TLS and Certificates](TLS-and-Certificates). |
-| `auth` | null | Require a bearer token and serve the protected resource metadata. See [Authorization](Authorization). |
+| `auth` | null | Require an access token (Bearer or DPoP) and serve the protected resource metadata. See [Authorization](Authorization). |
 
 ## Requests and responses
 
@@ -54,13 +54,13 @@ The server accepts `POST` on the endpoint path only. The request body is one JSO
 | A header mismatch, or a protocol version that is not 2026-07-28 | `400` with the JSON-RPC error |
 | An unknown method | `404` with `-32601` |
 
-On a JSON response, the HTTP status follows the JSON-RPC error code. The codes `-32700`, `-32600`, `-32602`, `-32020`, `-32021` and `-32022` give `400`. The code `-32601` gives `404`. All other responses give `200`.
+On a JSON response, the HTTP status follows the JSON-RPC error code. The codes `-32700`, `-32600`, `-32602`, `-32020`, `-32021` and `-32022` give `400`. The code `-32601` gives `404`. The rate limit error `-31429` gives `429` with a `Retry-After` header. All other responses give `200`.
 
 An SSE response has the headers `cache-control: no-cache, no-transform` and `x-accel-buffering: no`. Each event has the type `message` and one JSON-RPC message in its data<sup>[2](#ref-2)</sup>. The last event carries the response. Then the server closes the connection, because the stream and the connection end together.
 
 ## Header mirroring
 
-Every request carries `MCP-Protocol-Version` and `Mcp-Method`<sup>[3](#ref-3)</sup>. A request for a tool, a resource or a prompt also carries `Mcp-Name`. Tool parameters with an `x-mcp-header` annotation also travel in `Mcp-Param-*` headers.
+Every request carries `MCP-Protocol-Version` and `Mcp-Method`<sup>[3](#ref-3)</sup>. A request for a tool, a resource, a prompt or a task also carries `Mcp-Name`. Tool parameters with an `x-mcp-header` annotation also travel in `Mcp-Param-*` headers.
 
 A value that is not plain visible ASCII travels as `=?base64?...?=`. The decoder requires standard base64 with padding. The server compares every header with the body before it runs the handler. A missing header or a different value gets `-32020`.
 
@@ -86,6 +86,7 @@ A client without headers that sends `initialize` gets the error for an unsupport
 | `max_response_bytes` | 4 MiB | The maximum size of a JSON response. |
 | `poll_interval` | 50 ms | How often a request checks for cancellation and its deadline. |
 | `auth` | null | An OAuth 2.1 client that answers `401` and `403` challenges. |
+| `auth_provider` | null | Another flow that answers the challenges, for example `ClientCredentials` or `EnterpriseClient`. It has priority over `auth`. |
 | `tls` | null | The trust policy and the client certificate for `https`. Null uses the system trust store. |
 
 Each request is one `POST` on its own HTTP/1.1 connection. The client mirrors the request into the `Mcp-*` headers. It learns the `x-mcp-header` annotations from `tools/list` results. It removes a tool with an invalid annotation from the list that the application sees, and it logs a warning.
@@ -98,8 +99,8 @@ The client gives each SSE event to the caller when the event arrives. Thus progr
 
 - The server binds to `127.0.0.1`.
 - The server compares the `Origin` and `Host` headers with the allowed lists before it reads the body. This check prevents DNS rebinding attacks<sup>[1](#ref-1)</sup>.
-- With `auth`, the server checks the bearer token before it reads the body. The raw token never gets to a handler.
-- The server limits the body size, the head size, the number of connections and the time to read a request head. See [Limits and Security](Limits-and-Security).
+- With `auth`, the server checks the access token before it reads the body. The raw token never gets to a handler.
+- The server limits the body size, the head size and the number of connections. See [Limits and Security](Limits-and-Security).
 
 Before you bind to an address other than loopback, set `allowed_origins` and `allowed_hosts`. Behind a reverse proxy, read [Deploy Reverse Proxy](Deploy-Reverse-Proxy).
 

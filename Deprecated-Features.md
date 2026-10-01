@@ -2,9 +2,9 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
-Revision 2026-07-28 keeps some features of older revisions in a deprecated state<sup>[1](#ref-1)</sup>. The SDK provides them behind explicit options, off by default. The specification plans their removal not before 2027-07-28. A later SDK release then removes the options.
+Revision 2026-07-28 keeps some features of older revisions in a deprecated state<sup>[1](#ref-1)</sup>. The SDK provides them behind explicit options. All options are off by default, except dynamic client registration in `OAuthClient`. The specification plans their removal not before 2027-07-28. A later SDK release then removes the options.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The checks of sampling requests, the rate limit of log messages and dynamic client registration in `AuthorizationServer`: zig-sdk 0.2.0.
 
 ## Server options
 
@@ -14,6 +14,9 @@ Revision 2026-07-28 keeps some features of older revisions in a deprecated state
 | Sampling with tools | `Server.Options.mrtr.sampling_tools` | The sampling request can carry tools. |
 | Roots | `Server.Options.mrtr.roots` | A handler can ask for `roots/list`. |
 | Logging | `Server.Options.capabilities.logging` | `ctx.log` sends `notifications/message` on a request stream when the request set a `logLevel`. |
+| Dynamic client registration | `AuthorizationServer.Options.dynamic_registration` | The authorization server has a registration endpoint and names it in its metadata. |
+
+The rate limit `limits.rate_limits.log_messages` applies to the log messages. The server drops the messages of a caller over the limit and later sends one summary with the count.
 
 The specification keeps the multi round-trip request itself: elicitation stays. The client answers the deprecated input kinds only when it declared them in `Client.Options.capabilities` and gave the hooks `sample` and `list_roots`.
 
@@ -26,7 +29,7 @@ Before the server sends a sampling request, it checks the tool result rules of t
 | Feature | Option | Effect when on |
 | --- | --- | --- |
 | Log level | `Client.Options.log_level` | Every request asks for log messages at this level and above. |
-| Dynamic client registration | `OAuthClient.Options.registration = .dynamic` | The authorization client registers itself at the authorization server when no pre-registered client and no client ID metadata document is possible. |
+| Dynamic client registration | `OAuthClient.Options.registration` | The default value `.dynamic` registers the client at the registration endpoint of the authorization server. With `.client_metadata_url`, the client registers itself only when the authorization server does not support client ID metadata documents. With `.pre_registered`, the client never registers itself. |
 
 ## What the SDK never provides
 
@@ -34,6 +37,7 @@ Before the server sends a sampling request, it checks the tool result rules of t
 - Sessions, the `Mcp-Session-Id` header and stream resumption with `Last-Event-ID`.
 - Server-initiated requests. Everything a server needs from a client travels in an `InputRequiredResult`.
 - The error codes `-32002` and `-32042`.
+- The HTTP+SSE transport of revision 2024-11-05<sup>[1](#ref-1)</sup>. Use [Streamable HTTP](Transport-Streamable-HTTP).
 
 ## References
 

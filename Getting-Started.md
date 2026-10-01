@@ -9,13 +9,13 @@ This page tells you how to add zig-sdk to a Zig project and how to run the first
 ## Steps: add the dependency
 
 1. Install Zig 0.16.0 from the official download page<sup>[2](#ref-2)</sup>.
-2. In your project, run this command. Replace the tag with the release you want.
+2. In your project, run this command. Replace the tag with the release you want. The command adds the dependency `mcp` to `build.zig.zon`.
 
 ```bash
-zig fetch --save-exact git+https://github.com/ChristianPresley/zig-sdk#main
+zig fetch --save-exact git+https://github.com/ChristianPresley/zig-sdk#v0.2.0
 ```
 
-3. In `build.zig`, get the module and add it to your executable:
+3. In `build.zig`, get the module and add it to your executable. The examples on this page use an executable with the name `calc`.
 
 ```zig
 const mcp_dep = b.dependency("mcp", .{ .target = target, .optimize = optimize });

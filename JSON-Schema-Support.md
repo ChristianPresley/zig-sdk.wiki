@@ -4,7 +4,7 @@
 
 Tool input and output schemas are JSON Schema 2020-12<sup>[1](#ref-1)</sup>. The SDK validates tool arguments and structured output with its own validator in `src/mcp/schema/validator.zig`. The validator evaluates all keywords of the 2020-12 vocabularies for the core, the applicators, the unevaluated locations and the validation. It has its own regular expression engine for `pattern` and `patternProperties`. The draft 2020-12 files of the JSON Schema Test Suite check the validator.
 
-**Applies to:** JSON Schema 2020-12, zig-sdk 0.1.0. The regular expression engine, the unevaluated locations, the dynamic references, `$id` in subschemas and the test suite: zig-sdk 0.2.0.
+**Applies to:** JSON Schema 2020-12, zig-sdk 0.1.0. The regular expression engine, the unevaluated locations, the dynamic references, `$id` in subschemas, `pattern` in derived schemas and the test suite: zig-sdk 0.2.0.
 
 ## Supported keywords
 
@@ -65,9 +65,11 @@ The server rejects a tool at registration with `error.UnsupportedKeyword` when a
 - Legacy octal escapes such as `\01`.
 - Other Unicode property escapes such as `\p{Letter}` or `\p{Script=Greek}`.
 
+The validator itself gives `error.UnsupportedRegex` for these features. The server changes this error to `error.UnsupportedKeyword`.
+
 `Server.Options.allow_unsupported_schema_keywords` accepts them. Then the validator ignores that `pattern`, and a `patternProperties` entry with that expression matches no property name. The option has no other effect. The validator option `allow_unsupported_keywords` does the same.
 
-The server always rejects a pattern that is not a valid ECMA-262 expression, or that is larger than the limits. `addTool` then returns `error.InvalidSchema`.
+The server always rejects a pattern that is not a valid ECMA-262 expression, or that is larger than the limits. The validator gives `error.InvalidRegex` or `error.RegexTooLarge`, and `addTool` then returns `error.InvalidSchema`.
 
 ## What the validator does not support
 
@@ -104,11 +106,15 @@ On 2026-09-30, 1378 cases passed and no case failed. 38 of the passed cases used
 | `max_pattern_bytes` | 4096 | The compiler rejects the schema. |
 | `max_regex_states` | 4096 | The compiler rejects the schema. |
 
+The limits are the fields of `limits.schema` in the server and the client options.
+
 `eval_budget` counts the subschema evaluations. The sets of evaluated locations for `unevaluatedProperties` and `unevaluatedItems` also use one unit for each 64 locations. `max_regex_states` counts the instructions of one compiled expression. A counted repetition multiplies the size of its operand. The engine also rejects groups in groups deeper than 128 levels.
 
 ## Derived schemas
 
-`Server.addTool` derives the input schema from the argument struct at compile time. The schema does not require optional fields. A `pub const json_schema` declaration adds `description`, `x-mcp-header` and `pattern` per field. Only a string field can have a `pattern`, else the compilation fails. The derived schema sets `additionalProperties: false`.
+`Server.addTool` derives the input schema from the argument struct at compile time. The schema does not require optional fields and fields with a default value. The derived schema sets `additionalProperties: false`.
+
+A `pub const json_schema` declaration can give a `description` for the struct. Its `fields` give `description`, `header` and `pattern` per field. The `header` value becomes the `x-mcp-header` annotation. Only a string field can have a `pattern`, else the compilation fails.
 
 ```zig
 const Args = struct {

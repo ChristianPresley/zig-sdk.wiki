@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release. The rows of gRPC, of the TLS records and of the message lengths apply to the same release.
 
 ## Secure defaults
 
@@ -35,7 +35,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Decode the base64 sentinel with a strict alphabet and padding | `transport/envelope.zig` | `sentinel encoding`, conformance `http-custom-header-server-validation` |
 | Answer `-32022` for an unsupported version | `server/Server.zig` | conformance `server-stateless` |
 | Reject control characters, bytes that are not ASCII and unsafe integers in mirrored headers, answer `-32020` | `transport/envelope.zig` | `streamable http server rejects invalid characters and unsafe integers in mirrored headers` |
-| Close of the HTTP stream cancels the request, also when the handler writes nothing | `transport/http.zig` | `http client: ... a timeout cancels the request`, `streamable http server cancels a handler that only polls when the client disconnects` |
+| Close of the HTTP stream cancels the request, also when the handler writes nothing | `transport/http.zig` | `streamable http server treats a closed SSE stream as the cancellation of the request`, `streamable http server cancels a handler that only polls when the client disconnects` |
 | A server sends nothing for a request that the client canceled | `transport/stdio.zig`, `transport/http.zig` | `stdio server writes nothing for a cancelled request whose handler ignores the cancellation` |
 | A client cancellation with any reason text never looks like a server shutdown | `transport/Transport.zig`, `server/Server.zig` | `only the first cancellation counts, and only shutdown marks the server as the origin`, `stdio server takes a client cancellation with the reason server shutdown as a client cancellation` |
 | Valid JSON that is not a message gets `-32600` and never makes the server read freed memory | `transport/stdio.zig` | `stdio server answers valid JSON that is not a message with Invalid Request and the id`, `unix socket server answers valid JSON that is not a message with the recovered id` |
@@ -51,6 +51,9 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The socket moves to its path only after it has its protection | `transport/unix.zig` | `unix socket server leaves only the socket in its directory` |
 | The Unix socket server never replaces a file that is not a socket or the socket of a live server | `transport/unix.zig` | `unix socket server refuses a path that is not a socket`, `unix socket server refuses a live socket, replaces a stale one and removes its own` |
 | A closed Unix socket connection cancels only its own requests | `transport/unix.zig`, `transport/stdio.zig` | `unix socket server cancels the requests of a closed connection` |
+| A `grpc-timeout` value in hours, such as `99999999H`, does not cause an integer overflow | `grpc/grpc/timeout.zig` | `parse and format` |
+| An HPACK literal with the name of the entry that it evicts never makes the decoder read freed memory | `grpc/http2/hpack/hpack.zig` | `a literal whose indexed name the new entry evicts keeps the name` |
+| A typed gRPC message has a limit for its nesting and for its elements | `grpc/protobuf/codec.zig` | `codec refuses malformed input` |
 
 ## Request threats
 
@@ -110,6 +113,8 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The server refuses TLS 1.2 and older | `tls/handshake/server.zig` | `a TLS 1.2 client hello is refused with protocol_version` |
 | The handshake rejects low-order and invalid peer keys | `tls/handshake/key_share.zig` | `rejects malformed and low-order peer keys` |
 | Records have a size limit, and the connection checks the padding | `tls/Connection.zig` | `encrypted record round trip` |
+| A record that does not fit after the unread data never goes out of the bounds of the buffer | `tls/Connection.zig` | `a record that does not fit after unread data arrives in order`, `fuzz: TLS record layer with padding, partial input and one changed byte` |
+| A length in a Certificate or CertificateRequest message near the maximum of its type is a decode error | `tls/handshake/common.zig` | `certificate message lengths near the maximum of their type are decode errors` |
 | The SDK wipes key material | `tls/suites.zig`, `tls/PrivateKey.zig` | `deinit` and `wipe` functions |
 | Handshake messages have a limit of 16 KiB | `tls/handshake/server.zig` | `MessageReader` limit |
 | An RSA key verifies each signature before it goes out, so a fault in the private operation cannot leak the key | `tls/rsa.zig` | design: `signEncoded` returns `error.SigningFailed` on a mismatch |
@@ -180,8 +185,10 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 - An external security review of the TLS code. The internal review is in `docs/security/tls-review.md` in the repository.
 - The encrypted transfer of the Secret Service (`dh-ietf1024-sha256-aes128-cbc-pkcs7`). The backend uses `plain` on the local bus.
 - A lock between processes that share one token storage. When two processes rotate one refresh token, one of them authorizes again.
+- A time limit for a slow client on the HTTP server. Version 0.2.0 does not use `http.head_timeout` and `http.idle_timeout`. A client can keep a connection open without end. We recommend a reverse proxy with time limits in front of a server on a network. `http.max_connections` limits the open connections.
+- A limit for the JSON nesting depth. Version 0.2.0 does not check `json_max_depth`. `http.max_body_bytes` and `stdio.max_line_bytes` limit the size of a message.
 
-The [Roadmap](Roadmap#items-of-milestone-m12) lists these items.
+The [Roadmap](Roadmap#items-of-milestone-m12) lists the external review. See [Limits and Security](Limits-and-Security) for the limits.
 
 ## References
 

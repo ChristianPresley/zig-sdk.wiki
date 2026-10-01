@@ -13,11 +13,11 @@ The API reference of the SDK is on the documentation site: <https://christianpre
 | `mcp` | <https://christianpresley.github.io/zig-sdk/api/mcp/> | The protocol types, the server, the client, the extensions, the stdio, HTTP, Unix socket and WebSocket transports, authorization and TLS. |
 | `mcp_grpc` | <https://christianpresley.github.io/zig-sdk/api/mcp_grpc/> | The gRPC transport. See [Transport gRPC](Transport-gRPC). |
 
-The first page of the site also links to the wiki, the [Conformance](Conformance) page, the repository, the releases and the changelog.
+The first page of the site also links to the wiki, the [Conformance](Conformance) page, the [conformance matrix](https://github.com/ChristianPresley/zig-sdk/blob/main/docs/generated/conformance-matrix.md), the repository, the releases and the changelog.
 
 ## How the site is made
 
-The workflow `.github/workflows/docs.yml` runs on each push to `main`. It runs `zig build site` and deploys `zig-out/site` to GitHub Pages<sup>[2](#ref-2)</sup>. The workflow uses only actions that GitHub owns: `actions/configure-pages`<sup>[3](#ref-3)</sup>, `actions/upload-pages-artifact`<sup>[4](#ref-4)</sup> and `actions/deploy-pages`<sup>[5](#ref-5)</sup>. The site is available when the repository has GitHub Pages enabled with the source GitHub Actions.
+The workflow `.github/workflows/docs.yml` runs on each push to `main`. You can also start it manually. It runs `zig build site` and deploys `zig-out/site` to GitHub Pages<sup>[2](#ref-2)</sup>. The workflow uses only actions that GitHub owns: `actions/configure-pages`<sup>[3](#ref-3)</sup>, `actions/upload-pages-artifact`<sup>[4](#ref-4)</sup> and `actions/deploy-pages`<sup>[5](#ref-5)</sup>. The site is available when the repository has GitHub Pages enabled with the source GitHub Actions.
 
 `zig build site` writes these files:
 

@@ -8,7 +8,7 @@ This page tells you what each release of zig-sdk contains. The source is the fil
 
 ## 0.2.0 (2026-09-30)
 
-The second release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. It has the work of milestones M7 to M12. The file `CHANGELOG.md` has the full list.
+The second release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. It has the work of milestones M10 to M12. The file `CHANGELOG.md` has the full list. The tag is [`v0.2.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.2.0).
 
 ### Transports
 
@@ -45,10 +45,25 @@ See [Authorization](Authorization).
 - The requirement matrix maps each normative sentence of the specification to a test or a reason. See [Conformance](Conformance#requirement-matrix).
 - The CI job `conformance` also gates the scenarios that the suite does not score, and runs the authorization server scenarios.
 - Interoperability jobs for WebSocket and for the typed gRPC binding. See [Interoperability](Interoperability).
+- The documentation site: `zig build site` builds a first page and the API reference of the modules `mcp` and `mcp_grpc`. The workflow `docs.yml` deploys it to GitHub Pages.
+- `zig build lint-docs` has the warning rules of the project profile and runs in strict mode. See [Style Guide (STE)](Style-Guide-STE).
+- The new build steps `site`, `extract-requirements`, `spec-matrix` and `conformance-authorization-server`.
+
+### Changes that break the API
+
+- `tls.verify.verifyChain` takes `(certs, trust, ChainOptions)`.
+- `mcp.tls.PrivateKey.publicKeyBytes` takes a larger buffer.
+- `Registration.pre_registered` of `OAuthClient` is a list of credentials, each bound to an issuer.
+
+### Fixes
+
+- Five defects gave a peer a way to stop the process or to access memory out of bounds. The defects were in the TLS record layer, the TLS message parsers, the HPACK decoder, the `grpc-timeout` parser and the JWT time claims. The fuzz job found three of them.
+- The HTTP/1.1 client, the WebSocket client and the authorization fetcher refuse control characters in a request head.
+- The TLS chain validation checks the extended key usage and the basic constraints of each intermediate. The client compares the host name only with the subject alternative names.
 
 ## 0.1.0 (2026-09-30)
 
-The first release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0.
+The first release. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The tag is [`v0.1.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.1.0).
 
 ### Protocol and server
 
