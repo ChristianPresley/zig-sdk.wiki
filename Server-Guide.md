@@ -108,7 +108,7 @@ The server binds sealed `requestState` to the principal of the request: the issu
 
 ## Subscriptions
 
-The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, every stream ends with a result. On stdio and on a Unix socket, a cancellation notification follows the result.
+The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. When the server stops, every stream ends with a result. On stdio, on a Unix socket and on WebSocket, a cancellation notification follows the result.
 
 ## Rate limits
 

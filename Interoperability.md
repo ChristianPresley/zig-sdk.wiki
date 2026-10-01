@@ -30,6 +30,13 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 | Node `http2` module (`.github/interop/h2_peer.mjs`) | Discovery, `tools/list`, the error trailers and a listen stream with gRPC framing | CI job `grpc-interop` |
 | `curl --http2-prior-knowledge` | One raw call to `server/discover` | CI job `grpc-interop` |
 
+## WebSocket
+
+| Peer | What is checked | Where |
+| --- | --- | --- |
+| The global WebSocket client of Node 22 (`.github/interop/ws_peer.mjs`) | The subprotocol `mcp`, discovery, `tools/list`, a tool call with progress, an error and the close handshake against the everything server with `--ws-port` | CI job `websocket-interop` |
+| `curl` | The server refuses an upgrade without the subprotocol `mcp` with status 400 | CI job `websocket-interop` |
+
 ## Known gaps
 
 - No test against a gRPC implementation with a dynamic HPACK table on the peer side. The SDK decoder supports it. The encoder never uses it.

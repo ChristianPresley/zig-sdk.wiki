@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks and of WebSocket apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 
@@ -142,6 +142,11 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The client refuses sampling messages that break the tool result rules | `protocol/types.zig`, `client/Client.zig` | `sampling message tool rules`, `sampling messages with tool results hold only tool results on the server and on the client` |
 | The client cache serves a private result only for the credential that got it | `client/cache.zig`, `client/Client.zig` | `private entries belong to one authorization context`, `client keeps private cache entries apart by authorization context` |
 | The client mirrors only integers in the safe range of JavaScript | `transport/envelope.zig`, `transport/tool_headers.zig` | `the client mirrors only integers in the safe range of JavaScript` |
+| The WebSocket server refuses an upgrade with a foreign `Origin` or `Host`, without the subprotocol `mcp` or with another version | `transport/websocket.zig` | `websocket server refuses an upgrade that breaks a rule` |
+| A WebSocket peer that breaks a rule of RFC 6455 gets the close code of the rule | `transport/ws_frame.zig`, `transport/websocket.zig` | `websocket server closes with the code of each protocol violation` |
+| The WebSocket server checks the token at the upgrade and closes the connection when the token expires | `transport/websocket.zig` | `websocket authorization: challenge at the upgrade, metadata and the principal`, `websocket authorization: the server closes with 1008 when the token expires` |
+| The WebSocket limits bound the connections, the requests in flight, the message size and the handshake time | `transport/websocket.zig` | `websocket limits: connections, requests in flight and the handshake time` |
+| A client cannot get more rate limit tokens with more WebSocket connections | `transport/websocket.zig` | `websocket rate limits: the connections of one IP address share the bucket of the address` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
 
 ## Not covered yet

@@ -62,7 +62,7 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 | Signatures with RSA-PSS keys (`id-RSASSA-PSS`) | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13) | [TLS and Certificates](TLS-and-Certificates#rsa-pss-keys) |
 | A security review of the TLS code | Open | [TLS and Certificates](TLS-and-Certificates) |
 | A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. | Open | [Transport gRPC](Transport-gRPC) |
-| A custom transport on RFC 6455 connections (`WebSocket`) | Open | [Transports](Transports) |
+| A custom transport on RFC 6455 connections (`WebSocket`) | Done in [pull request 14](https://github.com/ChristianPresley/zig-sdk/pull/14) | [Transport WebSocket](Transport-WebSocket) |
 | Rate limits per principal for tools and logging | Done in [pull request 11](https://github.com/ChristianPresley/zig-sdk/pull/11). The limits are off by default. | [Limits and Security](Limits-and-Security#rate-limits) |
 | An authorization server | Open | [Authorization](Authorization) |
 | Token storage in the keychain of the host | Open | [Authorization](Authorization) |

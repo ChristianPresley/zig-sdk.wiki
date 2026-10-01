@@ -84,7 +84,7 @@ std.debug.print("{s}\n", .{result.content[0].text.text});
 
 - [Server Guide](Server-Guide) for resources, prompts, completion and multi round-trip requests.
 - [Client Guide](Client-Guide) for the HTTP transport and the hooks.
-- [Transports](Transports) for HTTPS, gRPC and the Unix socket transport.
+- [Transports](Transports) for HTTPS, gRPC, the Unix socket transport and the WebSocket transport.
 - [Examples](Examples) for the example programs and the `client_cli` command line client.
 - [API Reference](API-Reference) for the reference of each module.
 

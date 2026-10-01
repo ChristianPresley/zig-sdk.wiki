@@ -37,7 +37,7 @@ Every size, count and time limit of the SDK lives in `mcp.Limits`, with a defaul
 | `rate_limits.log_messages` | Off | The server drops the message and counts it. Before the next message that the limit admits, the server sends one summary with the count. |
 | `rate_limits.max_callers` | 4096 | The server forgets the bucket that it used least recently. |
 
-Each limit is a token bucket with `count` tokens in each `period` and at most `burst` tokens. The caller of a request is the principal: the issuer, the subject and the client of the token. Without a principal, the caller is the IP address of the client on HTTP and gRPC. All IPv6 addresses of one /64 network are one caller. On stdio and on a Unix socket, the caller is the connection. `ToolDef.rate_limit` gives one tool its own bucket for each caller.
+Each limit is a token bucket with `count` tokens in each `period` and at most `burst` tokens. The caller of a request is the principal: the issuer, the subject and the client of the token. Without a principal, the caller is the IP address of the client on HTTP, gRPC and WebSocket. All IPv6 addresses of one /64 network are one caller. On stdio and on a Unix socket, the caller is the connection. `ToolDef.rate_limit` gives one tool its own bucket for each caller.
 
 The specification defines no error code for a rate limit, and it reserves the codes from `-32000` to `-32099`. Thus the SDK uses `-31429`. Behind a reverse proxy, all clients without a token have the address of the proxy and share one bucket. Use authorization in this configuration.
 
@@ -55,6 +55,20 @@ The specification defines no error code for a rate limit, and it reserves the co
 | `unix_socket.max_connections` | 64 | The server closes the new connection at once. |
 
 The Unix socket transport also uses the `stdio` limits for each line and `max_in_flight_requests` for each connection. A socket path must fit into the `sockaddr_un` structure of the target, `unix.max_path_len`. A longer path gives `error.NameTooLong`. The path of the directory of the socket plus 14 bytes must also fit, for the private directory of `bind`. See [Transport Unix Socket](Transport-Unix-Socket).
+
+## WebSocket
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `websocket.max_message_bytes` | 4 MiB | Close with 1009. |
+| `websocket.max_frame_bytes` | 4 MiB | Close with 1009. |
+| `websocket.max_connections` | 256 | The server closes the new connection at once. |
+| `websocket.max_in_flight_requests` | 256 for each connection | The error `-32603`. The connection stays open. |
+| `websocket.ping_interval` | 30 s | A ping when no frame came for this time. |
+| `websocket.idle_timeout` | 90 s | Close with 1001. |
+| `websocket.handshake_timeout` | 10 s | The server closes the connection without a response. |
+
+The upgrade request obeys `http.max_head_bytes`. The server checks `Origin` and `Host` against loopback names by default, and it checks the access token at the upgrade. It closes the connection with 1008 when the token expires. See [Transport WebSocket](Transport-WebSocket).
 
 ## Streamable HTTP
 
@@ -148,6 +162,7 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 - The HPACK encoder never indexes the `authorization` metadata.
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
 - The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.
+- The WebSocket server checks `Origin` and `Host` as the HTTP server does, and closes a connection when its access token expires.
 - The Unix socket server sets the mode `0600` on its socket file (on Windows, an access control list for the owner only) and never replaces a file that is not a socket.
 - The Unix socket server refuses a directory where other accounts can add, delete or rename entries. It moves the socket to its path only after it applies the protection.
 - An RSA key verifies each signature before the signature goes out.

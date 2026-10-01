@@ -15,7 +15,8 @@ The `examples/` directory has small programs for each transport. `zig build exam
 | `grpc_server` | A server over the gRPC binding, cleartext or TLS with ALPN `h2`. |
 | `grpc_client` | A client over the gRPC binding that discovers the server, lists the tools and calls `add`. |
 | `unix_server` | A server on a Unix domain socket with one tool. Argument: the path of the socket file in a private directory. By default it creates the private directory `mcp-run` and uses `mcp-run/mcp.sock`. |
-| `client_cli` | A client for the command line over stdio, Streamable HTTP or a Unix domain socket. It lists the tools or calls one. |
+| `websocket_server` | A server on WebSocket connections with one tool. Arguments: the port, and for `wss` the certificate and the key in PEM. The default is `ws://127.0.0.1:3001/mcp`. |
+| `client_cli` | A client for the command line over stdio, Streamable HTTP, a Unix domain socket or WebSocket. It lists the tools or calls one. |
 | `consumer/` | A separate project that depends on the SDK with `b.dependency("mcp", ...)`. |
 
 ## Steps: try the CLI against the stdio server
@@ -59,6 +60,28 @@ zig build examples
 ```
 
 See [Transport Unix Socket](Transport-Unix-Socket).
+
+## Steps: try the WebSocket pair
+
+1. Start the server:
+
+```bash
+./zig-out/bin/websocket_server
+```
+
+2. List the tools in another shell:
+
+```bash
+./zig-out/bin/client_cli ws ws://127.0.0.1:3001/mcp -- list
+```
+
+3. Call a tool with JSON arguments:
+
+```bash
+./zig-out/bin/client_cli ws ws://127.0.0.1:3001/mcp -- call add '{"a":2,"b":3}'
+```
+
+See [Transport WebSocket](Transport-WebSocket).
 
 ## Steps: try the gRPC pair
 

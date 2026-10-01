@@ -2,7 +2,7 @@
 
 <!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.1.0 -->
 
-A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding and a Unix socket transport. This page compares the transports and links to the page of each one.
+A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding, a Unix socket transport and a WebSocket transport. This page compares the transports and links to the page of each one.
 
 **Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0.
 
@@ -15,6 +15,7 @@ A transport carries JSON-RPC messages between a client and a server. Revision 20
 | HTTPS | The HTTP server with the `tls` option | The HTTP client with an `https` URL | [TLS and Certificates](TLS-and-Certificates) |
 | gRPC | `mcp_grpc.Server` | `mcp_grpc.Channel` | [Transport gRPC](Transport-gRPC) |
 | Unix socket | `mcp.transport.unix.Server` | `mcp.transport.unix.Client.connect` | [Transport Unix Socket](Transport-Unix-Socket) |
+| WebSocket | `mcp.transport.websocket.Server` | `mcp.transport.websocket.Client` | [Transport WebSocket](Transport-WebSocket) |
 | In-memory | `mcp.transport.memory.Harness` | `mcp.transport.memory.ClientLink` | This page |
 
 All transports give the same messages to the server engine. A handler does not know which transport carries its request.
@@ -50,9 +51,14 @@ The binding is in the module `mcp_grpc`, with its own protobuf, HPACK, HTTP/2 an
 
 The Unix socket transport is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the stdio framing on a stream socket at a file system path. The server accepts many connections, and each connection behaves as one stdio peer. The server sets the mode `0600` on the socket file. See [Transport Unix Socket](Transport-Unix-Socket).
 
+## WebSocket
+
+The WebSocket transport is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It carries one JSON-RPC message in each text message of an RFC 6455 connection<sup>[5](#ref-5)</sup> with the subprotocol `mcp`. One connection carries many requests. The client cancels a request with `notifications/cancelled`, as on stdio. The server checks the access token at the upgrade and closes the connection when the token expires. See [Transport WebSocket](Transport-WebSocket).
+
 ## References
 
 1. <a name="ref-1"></a> [MCP-TRANSPORTS-2026-07-28](Bibliography#mcp-transports-2026-07-28): Transports, and the rules for custom transports.
 2. <a name="ref-2"></a> [MCP-STDIO-2026-07-28](Bibliography#mcp-stdio-2026-07-28): stdio transport.
 3. <a name="ref-3"></a> [MCP-HTTP-2026-07-28](Bibliography#mcp-http-2026-07-28): Streamable HTTP transport.
 4. <a name="ref-4"></a> [MCP-SEP-2243](Bibliography#mcp-sep-2243): HTTP headers derived from the message.
+5. <a name="ref-5"></a> [RFC6455](Bibliography#rfc6455): The WebSocket Protocol.

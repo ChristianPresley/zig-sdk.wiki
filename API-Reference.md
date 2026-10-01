@@ -10,7 +10,7 @@ The API reference of the SDK is on the documentation site: <https://christianpre
 
 | Module | Reference | Contents |
 | --- | --- | --- |
-| `mcp` | <https://christianpresley.github.io/zig-sdk/api/mcp/> | The protocol types, the server, the client, the extensions, the stdio, HTTP and Unix socket transports, authorization and TLS. |
+| `mcp` | <https://christianpresley.github.io/zig-sdk/api/mcp/> | The protocol types, the server, the client, the extensions, the stdio, HTTP, Unix socket and WebSocket transports, authorization and TLS. |
 | `mcp_grpc` | <https://christianpresley.github.io/zig-sdk/api/mcp_grpc/> | The gRPC transport. See [Transport gRPC](Transport-gRPC). |
 
 The first page of the site also links to the wiki, the [Conformance](Conformance) page, the repository, the releases and the changelog.

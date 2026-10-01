@@ -37,7 +37,7 @@ A client opens one long-lived `subscriptions/listen` request and tells which eve
 
 ## Cancellation and timeouts
 
-A client cancels a request with `notifications/cancelled` on stdio and on a Unix socket<sup>[9](#ref-9)</sup>. On HTTP, the client closes the connection, and on gRPC, it resets the stream. After a cancellation by the client, the server sends nothing more for the request. The reason text of a cancellation has no effect on the behavior. The SDK logs the id and the reason of each `notifications/cancelled` that it receives. The log has the debug level and the log scope `mcp_cancel`.
+A client cancels a request with `notifications/cancelled` on stdio, on a Unix socket and on WebSocket<sup>[9](#ref-9)</sup>. On HTTP, the client closes the connection, and on gRPC, it resets the stream. After a cancellation by the client, the server sends nothing more for the request. The reason text of a cancellation has no effect on the behavior. The SDK logs the id and the reason of each `notifications/cancelled` that it receives. The log has the debug level and the log scope `mcp_cancel`.
 
 The SDK client gives each request a timeout. The default is `limits.request_timeout` (60 s), and the upper limit is `limits.max_total_timeout` (600 s). Progress notifications do not extend the timeout. A listen stream has no default timeout. At the end of the timeout, the client cancels the request.
 
@@ -49,7 +49,7 @@ The results of discovery, list and read requests carry `ttlMs` and `cacheScope`<
 
 ## Transports
 
-A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. The SDK also has a gRPC binding and a Unix socket transport as custom transports<sup>[8](#ref-8)</sup>. See [Transports](Transports).
+A transport carries the messages. The SDK has stdio, Streamable HTTP and HTTPS. The SDK also has a gRPC binding, a Unix socket transport and a WebSocket transport as custom transports<sup>[8](#ref-8)</sup>. See [Transports](Transports).
 
 ## References
 

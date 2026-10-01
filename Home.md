@@ -19,6 +19,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Streamable HTTP transport (server and client) | Done. Passes all 37 scored scenarios of the official conformance suite. |
 | TLS 1.3 server (HTTPS) | Done. Tested against the std client, curl and openssl. |
 | RSA certificate keys and the X25519MLKEM768 hybrid key exchange | Release after 0.1.0. See [TLS and Certificates](TLS-and-Certificates). |
+| AEGIS cipher suites, record padding, RSA-PSS keys, certificate_authorities, name constraints and revocation | Release after 0.1.0. See [TLS and Certificates](TLS-and-Certificates). |
 | TLS 1.3 client | Done. See [TLS and Certificates](TLS-and-Certificates). |
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
@@ -27,6 +28,8 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | DPoP-bound tokens and workload identity federation (draft authorization extensions) | Release after 0.1.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
 | Unix socket transport (server and client) | Release after 0.1.0. See [Transport Unix Socket](Transport-Unix-Socket). |
+| WebSocket transport (server and client) | Release after 0.1.0. See [Transport WebSocket](Transport-WebSocket). |
+| Rate limits for each caller | Release after 0.1.0. See [Limits and Security](Limits-and-Security#rate-limits). |
 | Tasks extension | Done. See [Tasks Extension](Tasks-Extension). |
 | Skills extension | Release after 0.1.0. See [Skills Extension](Skills-Extension). |
 | MCP Apps extension | Release after 0.1.0. See [Apps Extension](Apps-Extension). |
@@ -37,7 +40,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Getting Started](Getting-Started) tells you how to add the SDK to a Zig project and run the first server.
 - [Concepts](Concepts) explains the stateless protocol model of revision 2026-07-28.
 - [Server Guide](Server-Guide) and [Client Guide](Client-Guide) describe the two libraries.
-- [Transports](Transports) compares stdio, Streamable HTTP, HTTPS, the gRPC binding and the Unix socket transport. [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP), [Transport gRPC](Transport-gRPC) and [Transport Unix Socket](Transport-Unix-Socket) describe each one.
+- [Transports](Transports) compares stdio, Streamable HTTP, HTTPS, the gRPC binding, the Unix socket transport and the WebSocket transport. A page for each transport describes it: [Transport stdio](Transport-stdio), [Transport Streamable HTTP](Transport-Streamable-HTTP), [Transport gRPC](Transport-gRPC), [Transport Unix Socket](Transport-Unix-Socket) and [Transport WebSocket](Transport-WebSocket).
 - [Resource Templates](Resource-Templates) describes the URI templates of resources.
 - [Tasks Extension](Tasks-Extension), [Skills Extension](Skills-Extension) and [Apps Extension](Apps-Extension) describe the optional extensions.
 - [API Reference](API-Reference) links the reference of each module on the documentation site.

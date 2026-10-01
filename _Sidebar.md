@@ -10,6 +10,7 @@
 - [Transport Streamable HTTP](Transport-Streamable-HTTP)
 - [Transport gRPC](Transport-gRPC)
 - [Transport Unix Socket](Transport-Unix-Socket)
+- [Transport WebSocket](Transport-WebSocket)
 - [TLS and Certificates](TLS-and-Certificates)
 - [Deploy Reverse Proxy](Deploy-Reverse-Proxy)
 - [Authorization](Authorization)
