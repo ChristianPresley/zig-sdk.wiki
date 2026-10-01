@@ -57,9 +57,9 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 | The CI runs each scenario that the conformance suite does not score, with a baseline for each check | Done | [Conformance](Conformance#unscored-scenarios-in-ci) |
 | The cipher suites `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512` as an option in the TLS client and server | Done in [pull request 12](https://github.com/ChristianPresley/zig-sdk/pull/12). The suites are off by default. | [TLS and Certificates](TLS-and-Certificates#aegis-cipher-suites) |
 | Record padding in the TLS client and server | Done in [pull request 12](https://github.com/ChristianPresley/zig-sdk/pull/12) | [TLS and Certificates](TLS-and-Certificates#record-padding) |
-| The `certificate_authorities` extension in the TLS client and server | Open | [TLS and Certificates](TLS-and-Certificates) |
-| Certificate revocation and name constraints in the TLS client | Open | [TLS and Certificates](TLS-and-Certificates) |
-| Signatures with RSA-PSS keys (`id-RSASSA-PSS`). The SDK verifies the signatures of these keys, but it cannot sign with them yet. | Open | [TLS and Certificates](TLS-and-Certificates) |
+| The `certificate_authorities` extension in the TLS client and server | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13) | [TLS and Certificates](TLS-and-Certificates#the-certificate_authorities-extension) |
+| Certificate revocation and name constraints in the TLS client | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13). The SDK checks CRLs from the application and OCSP staples. It does not fetch revocation data from the network. The server also checks client certificates. | [TLS and Certificates](TLS-and-Certificates#revocation) |
+| Signatures with RSA-PSS keys (`id-RSASSA-PSS`) | Done in [pull request 13](https://github.com/ChristianPresley/zig-sdk/pull/13) | [TLS and Certificates](TLS-and-Certificates#rsa-pss-keys) |
 | A security review of the TLS code | Open | [TLS and Certificates](TLS-and-Certificates) |
 | A gRPC binding with the typed messages of the Google Cloud proto files. The current binding sends each JSON-RPC message in one bytes field. | Open | [Transport gRPC](Transport-gRPC) |
 | A custom transport on RFC 6455 connections (`WebSocket`) | Open | [Transports](Transports) |

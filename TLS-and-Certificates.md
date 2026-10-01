@@ -4,22 +4,23 @@
 
 The SDK has its own TLS 1.3 server and client in `src/tls/`. They use the primitives of the Zig standard library and obey RFC 8446<sup>[1](#ref-1)</sup>. There is no dependency on OpenSSL or on another library. The standard library has a TLS client but no server, and its client has no ALPN and no client certificates.
 
-**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA certificate keys and X25519MLKEM768: the zig-sdk release after 0.1.0.
+**Applies to:** TLS 1.3 only. Zig 0.16.0, zig-sdk 0.1.0. RSA and RSA-PSS certificate keys, X25519MLKEM768, AEGIS, record padding, certificate_authorities, the chain checks of [Certificate checks](#certificate-checks-of-the-client-and-the-server), name constraints and revocation: the zig-sdk release after 0.1.0.
 
 ## What the server and the client support
 
 | Feature | Values |
 | --- | --- |
 | Protocol version | TLS 1.3 only. A TLS 1.2 client gets a `protocol_version` or `missing_extension` alert. |
-| Cipher suites | `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256`. |
+| Cipher suites | `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256`. As an option: `TLS_AEGIS_128L_SHA256` and `TLS_AEGIS_256_SHA512`. |
 | Key exchange | X25519MLKEM768<sup>[4](#ref-4)</sup>, X25519, secp256r1, secp384r1. X25519MLKEM768 is the first choice of the default order on both sides. |
-| Certificate keys | ECDSA P-256, ECDSA P-384, Ed25519, RSA with a modulus of 2048 to 4096 bits. |
-| Key formats | PKCS#8 and SEC1 in PEM. RSA keys in PKCS#8 (`PRIVATE KEY`) and PKCS#1 (`RSA PRIVATE KEY`). |
+| Certificate keys | ECDSA P-256, ECDSA P-384, Ed25519, RSA and RSA-PSS (`id-RSASSA-PSS`<sup>[11](#ref-11)</sup>) with a modulus of 2048 to 4096 bits. |
+| Key formats | PKCS#8 and SEC1 in PEM. RSA keys in PKCS#8 (`PRIVATE KEY`) and PKCS#1 (`RSA PRIVATE KEY`). RSA-PSS keys in PKCS#8. |
 | Signatures of the server and the client | ECDSA P-256 and P-384, Ed25519, RSA-PSS with SHA-256, SHA-384 or SHA-512<sup>[5](#ref-5)</sup>. An RSA key never makes a PKCS#1 v1.5 signature in a `CertificateVerify`. |
-| Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode. |
+| Extensions | ALPN<sup>[2](#ref-2)</sup>, server name indication, HelloRetryRequest, key update, middlebox compatibility mode, certificate_authorities, `status_request` (OCSP stapling<sup>[9](#ref-9)</sup>), record padding. |
 | Client certificates | Optional or required on the server. The client presents a chain when the server asks. |
-| Certificate signatures the client verifies | ECDSA P-256 and P-384, Ed25519, RSA PKCS#1 v1.5 and RSA-PSS in the chain. The `CertificateVerify` signature can be ECDSA, Ed25519 or RSA-PSS. |
-| Not in this version | TLS resumption tickets, pre-shared keys, early data, RSA-PSS keys (`id-RSASSA-PSS`) and RSA keys with more than two primes. |
+| Certificate signatures the client verifies | ECDSA P-256 and P-384, Ed25519, RSA PKCS#1 v1.5 and RSASSA-PSS in the chain. The `CertificateVerify` signature can be ECDSA, Ed25519 or RSA-PSS. |
+| Chain checks | Validity, basic constraints, key usage, extended key usage, name constraints<sup>[7](#ref-7)</sup>, the host against the subject alternative name only<sup>[10](#ref-10)</sup>, and revocation with CRLs and OCSP staples. |
+| Not in this version | TLS resumption tickets, pre-shared keys, early data, RSA keys with more than two primes, and revocation data from the network (CRL distribution points and OCSP requests). |
 
 ## Steps: serve HTTPS
 
@@ -125,7 +126,7 @@ The server and the client accept an RSA key for their certificate chain. The key
 - The key has two primes and the CRT values of PKCS#1. A key with more primes gives `error.UnsupportedKey`.
 - The loader checks that the primes divide the modulus and that the CRT values are smaller than their primes. It also sends a test value through the private operation and the public operation. A bad key gives `error.InvalidKey`.
 - The key agrees with the `rsaEncryption` public key of the leaf certificate, else `CertChain` gives `error.KeyMismatch`.
-- A key with the algorithm `id-RSASSA-PSS` gives `error.UnsupportedKey`.
+- A key with the algorithm `id-RSASSA-PSS` is an RSA-PSS key. See [RSA-PSS keys](#rsa-pss-keys).
 
 The key signs with RSASSA-PSS<sup>[5](#ref-5)</sup>. The mask function is MGF1 with the same hash, and the salt has the length of the hash. The key prefers SHA-256, then SHA-384, then SHA-512. The server and the client take the first of these hashes that the peer offers. Thus a peer gets SHA-384 or SHA-512 only when it does not offer SHA-256.
 
@@ -133,7 +134,7 @@ The private operation uses the Chinese remainder theorem and the constant-time a
 
 A peer that offers only PKCS#1 v1.5 schemes gets a `handshake_failure` alert, because TLS 1.3 does not permit these schemes in a `CertificateVerify`<sup>[1](#ref-1)</sup>.
 
-The SDK verifies an RSA-PSS `CertificateVerify` only for a modulus of 2048, 3072 or 4096 bits. A key of another size, for example 2560 bits, loads and signs. But an SDK peer then refuses its `CertificateVerify` with `decrypt_error`. The SDK also verifies the `rsa_pss_pss_*` schemes of a peer with an `id-RSASSA-PSS` certificate, but it cannot sign with such a key.
+The SDK verifies an RSA-PSS `CertificateVerify` only for a modulus of 2048, 3072 or 4096 bits. A key of another size, for example 2560 bits, loads and signs. But an SDK peer then refuses its `CertificateVerify` with `decrypt_error`. The SDK also verifies the `rsa_pss_pss_*` schemes of a peer with an `id-RSASSA-PSS` certificate, and it signs with such a key.
 
 ## AEGIS cipher suites
 
@@ -191,9 +192,256 @@ Limits:
 - The random policy gets its seed from the secure random source of `io`.
 - Padding does not hide the number of records or the time between them. Plaintext records have no padding: ClientHello, ServerHello and HelloRetryRequest.
 
+## The certificate_authorities extension
+
+A peer can tell the other peer which certificate authorities it trusts. RFC 8446 section 4.2.4<sup>[1](#ref-1)</sup> defines the `certificate_authorities` extension for this purpose. The SDK sends and reads the extension in two messages:
+
+- The server sends the subject names of its client trust anchors in the CertificateRequest. A client with more than one certificate then picks a chain that the server trusts.
+- The client can send the subject names of its trust anchors in the ClientHello. A server with more than one chain then picks a chain that the client trusts.
+
+Only the `ca_set` and `bundle` trust policies have anchors. The other policies send no names.
+
+### Server options
+
+| Option of `mcp.tls.server.Config` | What it does |
+| --- | --- |
+| `chains` | The certificate chains in preference order. The first chain is the default. |
+| `send_client_ca_names` | Send the names of the `client_trust` anchors in the CertificateRequest. The default is `true`. |
+
+The server picks a chain in three steps:
+
+1. Pick the first chain that leads to a name of the client. With a server name, the leaf must also name the host.
+2. Else pick the first chain whose leaf names the host.
+3. Else pick the first chain.
+
+A custom `select_chain` function replaces these steps. It does not get the names of the client.
+
+### Client options
+
+| Option of `mcp.tls.ClientOptions` | What it does |
+| --- | --- |
+| `identity` | The first certificate chain for a CertificateRequest. |
+| `identities` | More certificate chains, after `identity` in preference order. |
+| `identity_fallback` | The answer when no chain leads to a name of the server. `.first` (the default) sends the first chain. `.none` sends an empty certificate list. |
+| `send_ca_names` | Send the names of the `trust` anchors in the ClientHello. The default is `false`, because the list can be large. |
+
+The client takes the first chain that leads to a name of the server. Without names in the CertificateRequest, the client sends the first chain.
+
+### Example
+
+```zig
+// The server trusts one CA for client certificates and has two chains of its own.
+var client_anchors: mcp.tls.CaSet = .init(gpa);
+defer client_anchors.deinit();
+try client_anchors.addFile(io, "client-ca.pem");
+const chains = [_]*const mcp.tls.CertChain{ &public_chain, &private_chain };
+const server = try mcp.tls.Server.init(.{
+    .chains = &chains,
+    .client_auth = .required,
+    .client_trust = .{ .ca_set = &client_anchors },
+});
+
+// The client has two certificates and names its own anchors.
+const identities = [_]*const mcp.tls.CertChain{ &team_a_chain, &team_b_chain };
+var conn = try mcp.tls.connect(&reader.interface, &writer.interface, .{
+    .io = io,
+    .host = "mcp.example.com",
+    .trust = .{ .ca_set = &server_anchors },
+    .identities = &identities,
+    .send_ca_names = true,
+    .read_buffer = &read_buf,
+    .write_buffer = &write_buf,
+});
+```
+
+### Limits
+
+- The server sends at most 15,872 bytes of names (`ca_names.max_request_list_len`). The CertificateRequest then stays below 16 KiB.
+- The client sends at most 8 KiB of names (`ca_names.max_hello_list_len`). The first ClientHello also stays at 16 KiB or less.
+- When the names do not fit, the SDK sends no names. A part of the list can make the peer pick a wrong chain.
+- Each received name must be one DER `Name` that is not empty. Other content ends the handshake with the alert `decode_error`.
+- The match compares the issuer names of each certificate in a chain with the received names, byte for byte.
+
+## RSA-PSS keys
+
+An RSA-PSS key has the algorithm `id-RSASSA-PSS`<sup>[11](#ref-11)</sup>. This key makes only RSASSA-PSS signatures. In TLS 1.3 its signature schemes are `rsa_pss_pss_sha256`, `rsa_pss_pss_sha384` and `rsa_pss_pss_sha512` (RFC 8446 section 4.2.3). An RSA key with the algorithm `rsaEncryption` uses the `rsa_pss_rsae` schemes. The SDK keeps the two families apart.
+
+The SDK can do these tasks with RSA-PSS keys:
+
+- Load a PKCS#8 RSA-PSS key with or without parameters. `PrivateKey.kind()` gives `.rsa_pss`.
+- Present an RSA-PSS certificate on the server and on the client. The key signs the CertificateVerify with an `rsa_pss_pss` scheme that the peer offers.
+- Verify an RSA-PSS leaf, and verify RSASSA-PSS signatures in a certificate chain.
+- Sign a JWT with PS256.
+
+### Key parameters
+
+The parameters of a key are optional. Parameters restrict the hash, the MGF1 hash and the minimum salt length. The SDK applies these rules:
+
+- The hash must be SHA-256, SHA-384 or SHA-512. The MGF1 hash must be the same hash.
+- The minimum salt length must not be longer than the hash. TLS 1.3 and PS256 use a salt as long as the hash.
+- A key with parameters signs with one scheme only: the scheme of its hash.
+- The parameters of the leaf certificate also restrict the key. A key with another hash gives `error.KeyMismatch`.
+
+Other parameters give `error.UnsupportedKey`. Examples are SHA-1 and the defaults of RFC 4055.
+
+`jwt.SigningKey.fromPem` and `jwt.SigningKey.fromDer` give a PS256 key for an RSA-PSS key. The key parameters must permit SHA-256. Else the functions return `error.UnsupportedKey`.
+
+### Example
+
+```zig
+// A key for SHA-256 only, made with:
+// openssl genpkey -algorithm RSA-PSS -pkeyopt rsa_keygen_bits:2048 \
+//   -pkeyopt rsa_pss_keygen_md:sha256 -pkeyopt rsa_pss_keygen_mgf1_md:sha256 \
+//   -pkeyopt rsa_pss_keygen_saltlen:32 -out server.key
+var chain = try mcp.tls.CertChain.loadFiles(gpa, io, "server.crt", "server.key");
+defer chain.deinit();
+// chain.key.schemes() is { .rsa_pss_pss_sha256 }.
+const chains = [_]*const mcp.tls.CertChain{&chain};
+const server = try mcp.tls.Server.init(.{ .chains = &chains });
+
+var signing = try mcp.auth.jwt.SigningKey.fromPem(gpa, key_pem);
+defer signing.deinit();
+// signing.algorithm() is .PS256.
+```
+
+### Limits
+
+- The modulus has 2048 to 4096 bits.
+- The SDK signs with a salt as long as the hash.
+- A certificate signature can have a salt of any length. Its MGF1 hash must be the same as its hash.
+- A client that offers only `rsa_pss_rsae` schemes gets the alert `handshake_failure` from a server with an RSA-PSS key.
+
+## Certificate checks of the client and the server
+
+The client checks the host name against the subject alternative name of the leaf. A DNS name must match a `dNSName` entry, and an IP address literal must match an `iPAddress` entry. The client never uses the common name of the subject<sup>[10](#ref-10)</sup>. A wildcard is the complete leftmost label, it matches one label, and at least two labels follow it. Thus `*.example.com` matches `www.example.com`, but `*.com`, `*` and `w*.example.com` match nothing.
+
+When the leaf or an intermediate has an extended key usage, it must permit the role of the peer. A server needs `serverAuth`, and a client certificate needs `clientAuth`. `anyExtendedKeyUsage` permits both. Each intermediate must have basic constraints with `cA` set. A trust anchor without basic constraints is good, because old version 1 roots have no extensions. When a CA set has two anchors with the issuer name, the SDK tries both.
+
+`mcp.tls.verify.verifyChain` takes the chain, the trust policy and a `ChainOptions` with an explicit purpose:
+
+```zig
+_ = try mcp.tls.verify.verifyChain(certs, .{ .ca_set = &anchors }, .{
+    .purpose = .server,
+    .host = "www.example.com",
+    .now_sec = now,
+});
+```
+
+## Name constraints
+
+A CA certificate can limit the names of the certificates below it with the extension `nameConstraints`<sup>[7](#ref-7)</sup>. The client and the server apply the constraints of each intermediate and of the trust anchor to each certificate below that CA. When two CAs have constraints, a name must agree with both. The check has no option. It is always on for the `ca_set` and `bundle` trust policies.
+
+| Name form | Constraint | Names that the constraint covers |
+| --- | --- | --- |
+| `dNSName` | `example.com` | `example.com` and each name below it, such as `www.example.com`. The case does not count. |
+| `dNSName` | `.example.com` | Only the names below `example.com`. |
+| `iPAddress` | An address and a mask: 8 bytes for IPv4, 32 bytes for IPv6 | The addresses in that range. |
+| `directoryName` | A distinguished name | Each subject that starts with the relative distinguished names of the constraint. |
+| `rfc822Name` | `user@host`, `host` or `.domain` | One mailbox, the mailboxes at one host, or the mailboxes in a domain. |
+| `uniformResourceIdentifier` | `host` or `.domain` | The URIs with that host, or with a host in that domain. |
+
+The SDK checks these names of a certificate:
+
+- The subject as a `directoryName`, and each `emailAddress` attribute of the subject as an `rfc822Name`.
+- Each name of the subject alternative name.
+- For the leaf, the host that the client checks.
+
+A permitted subtree limits only the names of its form. A name inside an excluded subtree always fails. A self-issued intermediate gets no name check, as RFC 5280 tells. The leaf always gets the check.
+
+The SDK cannot check the forms `otherName`, `x400Address`, `ediPartyName` and `registeredID`. A critical constraint can have a subtree of such a form, and a certificate below can have a name of that form. Then the check fails with `error.TlsCertificateUnsupportedConstraint`. A name outside the constraints gives `error.TlsCertificateNameNotPermitted`. Both errors send the alert `bad_certificate`.
+
+```zig
+var conn = mcp.tls.connect(&reader.interface, &writer.interface, options) catch |err| switch (err) {
+    error.TlsCertificateNameNotPermitted => return error.UntrustedServer,
+    else => |e| return e,
+};
+```
+
+Limits:
+
+- The SDK compares relative distinguished names attribute by attribute. In text values it ignores the case of ASCII letters and extra spaces. It does not apply the complete string preparation rules of directory names.
+- A URI without a host, or with an IP address as host, fails a URI constraint. An email address without `@` fails an email constraint.
+- A subtree with a `minimum` other than zero, or with a `maximum`, makes the CA certificate invalid.
+
+## Revocation
+
+The SDK checks revocation offline. It does not fetch CRLs and it does not ask OCSP responders. There are two sources of status:
+
+- CRLs<sup>[7](#ref-7)</sup> that the application loads in PEM or in DER.
+- OCSP responses<sup>[8](#ref-8)</sup> that the server staples to its certificate. In TLS 1.3 the response is in the `status_request` extension<sup>[9](#ref-9)</sup> of the certificate entry.
+
+The `revocation` option of the client and the `client_revocation` option of the server set the policy. The HTTP client takes it in `HttpClient.TlsSetup.revocation`. Its type is `mcp.tls.Revocation`:
+
+| Field | Default | What it does |
+| --- | --- | --- |
+| `crls` | empty | The CRLs, as `[]const *const mcp.tls.Crl`. |
+| `ocsp_stapling` | `.off` | `.off`, `.request` or `.require`. Only the client uses it. |
+| `scope` | `.leaf` | `.leaf` or `.chain`: the certificates that need a known status for `hard_fail`. |
+| `unknown` | `.soft_fail` | `.soft_fail` or `.hard_fail`: what to do with the status "unknown". |
+
+The default policy makes no check, as in earlier versions. The checks apply to the `ca_set` and `bundle` trust policies. They do not apply to the trust anchor.
+
+For each certificate of the chain, the SDK finds one status:
+
+- "revoked": a current CRL of the issuer lists the serial number, or a stapled response gives "revoked".
+- "good": a current CRL of the issuer does not list the serial number, or a stapled response gives "good".
+- "unknown": all other cases.
+
+The status "revoked" always ends the handshake with `certificate_revoked`. The status "unknown" ends the handshake only with `hard_fail`, and only for a certificate in `scope`. Then the alert is `certificate_unknown`. No CRL of the issuer, a stale CRL and a CRL with a bad signature give "unknown". No staple and a staple with the status "unknown" give it too. With `hard_fail` and no source of status, each certificate in `scope` has the status "unknown".
+
+### CRLs
+
+```zig
+var crl = try mcp.tls.Crl.loadFile(gpa, io, "ca.crl");
+defer crl.deinit();
+var conn = try mcp.tls.connect(&reader.interface, &writer.interface, .{
+    .io = io,
+    .host = "mcp.example.com",
+    .trust = .{ .ca_set = &anchors },
+    .revocation = .{ .crls = &.{&crl}, .unknown = .hard_fail },
+    .read_buffer = &read_buf,
+    .write_buffer = &write_buf,
+});
+```
+
+A CRL applies to a certificate when the CRL issuer has the name of the certificate issuer. The issuer in the chain must sign the CRL. When the issuer has a key usage, it must permit `cRLSign`. A current CRL has its `thisUpdate` before the verification time and its `nextUpdate` after it, with a tolerance of five minutes. A CRL without `nextUpdate` is never current. The reason code of an entry is only for information.
+
+`Crl.fromDer`, `Crl.fromPem` and `Crl.loadFile` refuse a delta CRL and an indirect CRL. They also refuse a CRL with `issuingDistributionPoint`, and a CRL with a critical extension that the SDK does not know.
+
+### OCSP stapling
+
+With `.request` or `.require`, the client sends `status_request`. The server puts its response in the entry of the leaf. The client checks each staple:
+
+- The response status is `successful` and the response type is the basic response.
+- A single response names the certificate. The SDK compares the serial number and the hashes of the issuer name and key, with SHA-1 or SHA-256.
+- The issuer signs the response, or a delegated responder signs it. The issuer signs the certificate of the delegated responder. That certificate has the extended key usage `OCSPSigning` and is valid now.
+- `thisUpdate` is not in the future and `nextUpdate` is not in the past, with a tolerance of five minutes. Without `nextUpdate`, a response stays current for one day.
+
+A staple that fails a check ends the handshake with `bad_certificate_status_response`, also with `soft_fail` (RFC 6066 section 8). With `.require`, a leaf without a staple ends the handshake with the same alert.
+
+To staple, give the server its responses:
+
+```zig
+const staple = try std.Io.Dir.cwd().readFileAlloc(io, "leaf.ocsp", gpa, .limited(mcp.tls.ocsp.max_response_len));
+defer gpa.free(staple);
+const tls_server = try mcp.tls.Server.init(.{
+    .chains = &chains,
+    .ocsp_staples = &.{.{ .chain = &chain, .response = staple }},
+});
+```
+
+The server sends the staple only when the client asks for it. The application gets new responses from the OCSP responder of its CA. To send a newer response, make a new server with a new configuration.
+
+Limits:
+
+- The SDK never fetches revocation data. The application must load a new CRL or a new response before the old one becomes stale.
+- The server reads no staples from clients. A `client_revocation` with an `ocsp_stapling` other than `.off` gives `error.ClientOcspStapling`.
+- The SDK verifies the signatures of CRLs and OCSP responses with RSASSA-PKCS1-v1_5 (SHA-256, SHA-384 or SHA-512), ECDSA P-256 and P-384, and Ed25519.
+- A staple has at most 16 KiB.
+
 ## Configuration
 
-`mcp.tls.Server.Config` has these fields:
+`mcp.tls.server.Config` has these fields:
 
 - `chains`: one or more certificate chains. The first one is the default.
 - `select_chain`: a function that picks a chain for a server name. The default picks the first chain whose leaf names the host.
@@ -204,8 +452,12 @@ Limits:
 - `server_name_mismatch`: `ignore` or `alert` (`unrecognized_name`).
 - `client_auth`: `none`, `optional` or `required`. With `optional` or `required` the server sends a `CertificateRequest`.
 - `client_trust`: the `mcp.tls.Trust` policy for the client chain. The fingerprint of the accepted leaf is in `Connection.peer_fingerprint`.
+- `send_client_ca_names`: send the names of the `client_trust` anchors in the `CertificateRequest`. See [The certificate_authorities extension](#the-certificate_authorities-extension).
+- `client_revocation`: the revocation policy for client certificates. See [Revocation](#revocation).
+- `ocsp_staples`: the OCSP responses that the server staples.
+- `padding`: the record padding policy. See [Record padding](#record-padding).
 
-`mcp.tls.ClientOptions` has `host`, `trust`, `alpn`, `cipher_suites`, `groups`, `identity` (a `CertChain` for client authentication), the buffers, `alert` and `now_sec`. `groups` is the preference order of the client. See [Post-quantum key exchange](#post-quantum-key-exchange) for the key shares that the client sends. The client refuses a HelloRetryRequest cookie larger than 8 KiB.
+`mcp.tls.ClientOptions` has `host`, `trust`, `alpn`, `cipher_suites`, `groups`, `identity` (a `CertChain` for client authentication), `identities`, `identity_fallback`, `send_ca_names`, `revocation`, `padding`, the buffers, `alert` and `now_sec`. `groups` is the preference order of the client. See [Post-quantum key exchange](#post-quantum-key-exchange) for the key shares that the client sends. The client refuses a HelloRetryRequest cookie larger than 8 KiB.
 
 `mcp.tls.PrivateKey` has these declarations for RSA:
 
@@ -232,6 +484,12 @@ The module `mcp.tls.rsa` has the RSA key type, the PKCS#1 parser and the EMSA-PS
 - With OpenSSL 3.5 or later, the SDK client runs against `openssl s_server` with an RSA 3072 key. The runs force SHA-384 and SHA-512, and use X25519MLKEM768 in the first flight and after a HelloRetryRequest. With an older OpenSSL, this test does not run.
 - The fuzz target of the TLS parsers also covers the PKCS#1 parser and the server side of the hybrid group.
 - The MCP client runs over HTTPS with the CA set, a pinned leaf and a client certificate.
+- Loopback tests cover the chain choice of the client and of the server from the CA names, with and without a HelloRetryRequest. They also cover a CertificateRequest with 500 and 600 names. Interop tests check the names with `openssl s_client` and `openssl s_server` in both directions.
+- Loopback and interop tests cover RSA-PSS server and client keys, and RSASSA-PSS certificate signatures.
+- Fixture tests cover each name form of the name constraints, and excluded and permitted subtrees. They also cover two constrained CAs, a self-issued CA and a critical form that the SDK cannot check. Handshake tests cover a permitted and an excluded leaf.
+- Fixture tests cover CRLs (current, stale, delta, with an unknown critical extension) and OCSP responses (good, revoked, unknown, stale, from a delegated responder, from a responder without `OCSPSigning`). Handshake tests cover a revoked server and client certificate, and stapling between the SDK peers and against `openssl s_server` and `openssl s_client`.
+- Regression tests cover the extended key usage of each role and an intermediate without basic constraints. They also cover a leaf with only a common name and a root with a new key. Other regression tests cover duplicate or trailing extension data in the ClientHello.
+- The fuzz targets cover the CA name list, the RSASSA-PSS parameters, the name constraints and the extended key usage. They also cover the parsers of CRLs, times and OCSP responses.
 
 ## References
 
@@ -241,3 +499,8 @@ The module `mcp.tls.rsa` has the RSA key type, the PKCS#1 parser and the EMSA-PS
 4. <a name="ref-4"></a> [RFC10024](Bibliography#rfc10024): "Post-quantum hybrid ECDHE-MLKEM Key Agreement for TLSv1.3".
 5. <a name="ref-5"></a> [RFC8017](Bibliography#rfc8017): "PKCS #1: RSA Cryptography Specifications Version 2.2".
 6. <a name="ref-6"></a> [FIPS-203](Bibliography#fips-203): Module-Lattice-Based Key-Encapsulation Mechanism Standard.
+7. <a name="ref-7"></a> [RFC5280](Bibliography#rfc5280): Internet X.509 Public Key Infrastructure Certificate and CRL Profile.
+8. <a name="ref-8"></a> [RFC6960](Bibliography#rfc6960): X.509 Internet Public Key Infrastructure Online Certificate Status Protocol.
+9. <a name="ref-9"></a> [RFC6066](Bibliography#rfc6066): Transport Layer Security (TLS) Extensions: Extension Definitions.
+10. <a name="ref-10"></a> [RFC9525](Bibliography#rfc9525): Service Identity in TLS.
+11. <a name="ref-11"></a> [RFC4055](Bibliography#rfc4055): Additional Algorithms and Identifiers for RSA Cryptography for use in the Internet X.509 Public Key Infrastructure.

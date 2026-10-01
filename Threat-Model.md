@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 
@@ -116,6 +116,16 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The RSA key loader refuses weak and inconsistent keys | `tls/rsa.zig` | `key parsing refuses bad keys` |
 | The hybrid key exchange checks the lengths, the ML-KEM encapsulation key and the X25519 result | `tls/handshake/key_share.zig` | `hybrid layout: ML-KEM first, then X25519`, `rejects malformed and low-order peer keys` |
 | The client refuses a HelloRetryRequest cookie larger than 8 KiB | `tls/handshake/client.zig` | design: `max_cookie_len` |
+| A certificate authenticates only the role that its extended key usage permits | `tls/verify.zig`, `tls/x509.zig` | `the extended key usage of the leaf and the intermediates must permit the purpose`, `the extended key usage of the peer must fit its role` |
+| Each intermediate has basic constraints with `cA` set | `tls/verify.zig` | `an intermediate needs basic constraints with cA, an anchor can lack them` |
+| The host name matches only the subject alternative name, and wildcards cover one full label | `tls/verify.zig`, `tls/x509.zig` | `the host name check ignores the common name`, `host name matching follows RFC 6125 and refuses broad wildcards` |
+| The names of each certificate agree with the name constraints of each CA above it | `tls/name_constraints.zig`, `tls/verify.zig` | `name constraints of two CAs intersect and an anchor can have them too`, `the client enforces the name constraints of the CA` |
+| A critical name constraint that the SDK cannot check fails closed | `tls/name_constraints.zig` | `a constraint form that the SDK cannot check fails only when critical` |
+| A revoked certificate ends the handshake, and `hard_fail` refuses an unknown status | `tls/revocation.zig`, `tls/Crl.zig` | `a CRL refuses a revoked leaf, and the policy decides about an unknown status`, `a CRL from the application refuses a revoked certificate on both sides` |
+| A CRL or an OCSP response counts only with a valid signature of the issuer or of a delegated responder | `tls/Crl.zig`, `tls/ocsp.zig` | `the CRL signature verifies with its issuer only`, `OCSP responses that the client refuses` |
+| A bad OCSP staple ends the handshake, also with `soft_fail` | `tls/revocation.zig`, `tls/handshake/client.zig` | `a stapled OCSP response gives the status, and the client refuses a bad one` |
+| The ClientHello parser refuses duplicate extensions and bytes after the structure of an extension | `tls/handshake/codec.zig` | `a duplicate extension after many other extensions is refused`, `trailing bytes in a known client hello extension are a decode error` |
+| A malformed CA name list is a decode error | `tls/handshake/ca_names.zig` | `malformed name lists are decode errors` |
 
 ## Client threats
 
@@ -136,7 +146,6 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 ## Not covered yet
 
-- Certificate revocation and name constraints in the TLS client.
 - An external security review of the TLS code.
 
 The [Roadmap](Roadmap#items-of-milestone-m12) lists these items.
