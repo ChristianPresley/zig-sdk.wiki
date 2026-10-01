@@ -48,7 +48,7 @@ Do not give `--scenario`. The scenario `authorization-code-grant` needs the resu
 
 ## Interoperability of the gRPC binding
 
-The official suite has no gRPC scenarios. The CI job `grpc-interop` starts the fixture server with `--grpc-port` and calls it from two foreign clients. A Node script on the built-in `http2` module (`.github/interop/h2_peer.mjs`) checks discovery, `tools/list`, the error trailers and a listen stream. Then `curl` with HTTP/2 prior knowledge sends one raw call.
+The official suite has no gRPC scenarios. The CI job `grpc-interop` starts the fixture server with `--grpc-port` and calls it from two foreign clients. A Node script on the built-in `http2` module (`.github/interop/h2_peer.mjs`) checks discovery, `tools/list`, the error trailers and a listen stream. Then `curl` with HTTP/2 prior knowledge sends one raw call. The server also runs with `--grpc-typed`, and `@grpc/grpc-js` calls all eight RPCs of the typed service.
 
 ## Steps: run the suite
 

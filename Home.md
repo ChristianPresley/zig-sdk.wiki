@@ -29,6 +29,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | OAuth client credentials and enterprise-managed authorization extensions | Release after 0.1.0. See [Authorization](Authorization). |
 | DPoP-bound tokens and workload identity federation (draft authorization extensions) | Release after 0.1.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
+| Typed gRPC binding of the Google Cloud proto files | Release after 0.1.0. See [Transport gRPC](Transport-gRPC#the-typed-binding). |
 | Unix socket transport (server and client) | Release after 0.1.0. See [Transport Unix Socket](Transport-Unix-Socket). |
 | WebSocket transport (server and client) | Release after 0.1.0. See [Transport WebSocket](Transport-WebSocket). |
 | Rate limits for each caller | Release after 0.1.0. See [Limits and Security](Limits-and-Security#rate-limits). |

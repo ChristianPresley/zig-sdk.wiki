@@ -147,6 +147,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | The WebSocket server checks the token at the upgrade and closes the connection when the token expires | `transport/websocket.zig` | `websocket authorization: challenge at the upgrade, metadata and the principal`, `websocket authorization: the server closes with 1008 when the token expires` |
 | The WebSocket limits bound the connections, the requests in flight, the message size and the handshake time | `transport/websocket.zig` | `websocket limits: connections, requests in flight and the handshake time` |
 | A client cannot get more rate limit tokens with more WebSocket connections | `transport/websocket.zig` | `websocket rate limits: the connections of one IP address share the bucket of the address` |
+| A value from a peer cannot add a header to a request of the SDK clients. Examples are an access token and a URL from metadata. | `util/http_syntax.zig`, `transport/http1.zig`, `transport/websocket.zig`, `auth/common.zig` | `a request head with CR or LF in a part is refused`, `the fetcher refuses a URL or a header with CR or LF before it sends a request`, `a token response with an access token that is not a token68 value is a failure` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
 
 ## Token storage threats

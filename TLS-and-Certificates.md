@@ -456,8 +456,11 @@ Limits:
 - `client_revocation`: the revocation policy for client certificates. See [Revocation](#revocation).
 - `ocsp_staples`: the OCSP responses that the server staples.
 - `padding`: the record padding policy. See [Record padding](#record-padding).
+- `retry_cookie`: send a HelloRetryRequest with a random cookie of 32 bytes, and require the cookie in the second ClientHello. The client thus shows that it receives data at its address before the key exchange. It costs one round trip.
 
-`mcp.tls.ClientOptions` has `host`, `trust`, `alpn`, `cipher_suites`, `groups`, `identity` (a `CertChain` for client authentication), `identities`, `identity_fallback`, `send_ca_names`, `revocation`, `padding`, the buffers, `alert` and `now_sec`. `groups` is the preference order of the client. See [Post-quantum key exchange](#post-quantum-key-exchange) for the key shares that the client sends. The client refuses a HelloRetryRequest cookie larger than 8 KiB.
+`mcp.tls.ClientOptions` has `host`, `trust`, `alpn`, `cipher_suites`, `groups`, `identity` (a `CertChain` for client authentication), `identities`, `identity_fallback`, `send_ca_names`, `revocation`, `padding`, the buffers, `alert` and `now_sec`. `groups` is the preference order of the client. See [Post-quantum key exchange](#post-quantum-key-exchange) for the key shares that the client sends. The client refuses a HelloRetryRequest cookie larger than 8 KiB. It accepts a HelloRetryRequest with a cookie and without a key share, and then keeps its key shares.
+
+The ClientHello of the client has a fixed buffer. Thus each ALPN name has 1 to 255 bytes, and all ALPN names have at most 1024 bytes. `cipher_suites` and `groups` have at most 16 entries each. Other options give `error.TlsInvalidOptions` before the client sends a byte. The client answers an extension that it did not request, or an unknown extension, with the alert `unsupported_extension`.
 
 `mcp.tls.PrivateKey` has these declarations for RSA:
 
@@ -490,6 +493,12 @@ The module `mcp.tls.rsa` has the RSA key type, the PKCS#1 parser and the EMSA-PS
 - Fixture tests cover CRLs (current, stale, delta, with an unknown critical extension) and OCSP responses (good, revoked, unknown, stale, from a delegated responder, from a responder without `OCSPSigning`). Handshake tests cover a revoked server and client certificate, and stapling between the SDK peers and against `openssl s_server` and `openssl s_client`.
 - Regression tests cover the extended key usage of each role and an intermediate without basic constraints. They also cover a leaf with only a common name and a root with a new key. Other regression tests cover duplicate or trailing extension data in the ClientHello.
 - The fuzz targets cover the CA name list, the RSASSA-PSS parameters, the name constraints and the extended key usage. They also cover the parsers of CRLs, times and OCSP responses.
+- Loopback tests cover a HelloRetryRequest with a cookie, with and without a key share. `openssl s_client` sends back the cookie of the SDK server.
+- A stateful fuzz target sends records with each padding policy, gives them to the receiver in pieces of each size, and changes one byte.
+
+## Security review
+
+The project did an internal security review of the TLS code. The file `docs/security/tls-review.md` in the repository has the scope and the method of the review. It lists each finding with its fix and its regression test, and it has a package for an external reviewer. No independent third party reviewed the code yet. See [Threat Model](Threat-Model#not-covered-yet).
 
 ## References
 

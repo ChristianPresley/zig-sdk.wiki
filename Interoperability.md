@@ -30,6 +30,7 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 | --- | --- | --- |
 | Node `http2` module (`.github/interop/h2_peer.mjs`) | Discovery, `tools/list`, the error trailers and a listen stream with gRPC framing | CI job `grpc-interop` |
 | `curl --http2-prior-knowledge` | One raw call to `server/discover` | CI job `grpc-interop` |
+| `@grpc/grpc-js` 1.14.5 with `@grpc/proto-loader` 0.8.1 (`.github/interop/grpc_typed_peer.mjs`) | All eight RPCs of the typed service with the vendored proto files, the error trailers, and elicitation, sampling and roots in multi round-trip calls | CI job `grpc-interop` |
 
 ## WebSocket
 

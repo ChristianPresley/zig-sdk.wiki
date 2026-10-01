@@ -96,6 +96,8 @@ The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` a
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |
 | Window per stream | 1 MiB | The peer waits. |
 | Window per connection | 4 MiB | The peer waits. |
+| Typed message nesting | `typed_limits.max_depth` (64) | `INVALID_ARGUMENT` |
+| Typed message elements | `typed_limits.max_elements` (262144) | `INVALID_ARGUMENT` |
 
 ## JSON Schema
 
@@ -159,6 +161,7 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 - The authorization clients refuse `http` metadata, registration, authorization and token endpoints unless `allow_http` is set. A `redirect_uri` must be `https` or a loopback `http` address.
 - The OAuth client sends pre-registered credentials only to the authorization server of their issuer.
 - The client verifies server certificates against a trust policy. The policy `no_verification` exists for tests only.
+- The HTTP client, the WebSocket client and the authorization clients refuse a request head with CR, LF or another control character. They also refuse such a URL, and an access token that is not a `token68` value. A value from a peer thus cannot add a header.
 - The HPACK encoder never indexes the `authorization` metadata.
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
 - The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.
