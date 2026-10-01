@@ -4,7 +4,7 @@
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers. The SDK also has an authorization server, see [Authorization Server](Authorization-Server).
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release. DPoP and workload identity federation: the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: the zig-sdk release after 0.1.0. The issuer binding of pre-registered credentials, the URL checks, `lastFailure`, the scope hierarchies and the principal binding: the same release. DPoP and workload identity federation: the same release. Refresh tokens and the token storage: the same release.
 
 ## Use the client
 
@@ -60,7 +60,77 @@ The transport option `auth_provider` takes a `mcp.auth.Provider`. It has priorit
 7. It validates `state` and `iss`<sup>[9](#ref-9)</sup>. The `iss` comparison is a string comparison without normalization. When the server advertised `iss`, a missing `iss` is an error.
 8. It requests the token with the client authentication method the server supports: `client_secret_basic`, `client_secret_post` or `none`.
 
-The client stops after three challenges for one request. The client sends tokens as `Authorization: Bearer` headers only<sup>[10](#ref-10)</sup>.
+The client stops after three challenges for one request. The client sends tokens in the `Authorization` header only: with the `Bearer` scheme<sup>[10](#ref-10)</sup>, or with the `DPoP` scheme for a DPoP-bound token.
+
+## Refresh tokens
+
+The client keeps the refresh token and the expiry of each token response. A refresh token gives new access tokens without the browser.
+
+- Before each request, the client checks the expiry. When the access token expires within `refresh_margin_seconds` (60 by default), the client sends a refresh request first. When the refresh fails, the client sends the old token until it expires.
+- On a `401` challenge, the client tries the refresh first. A step-up challenge (`403` or `insufficient_scope`) needs a new grant, so the client runs the authorization code flow.
+- The refresh request has `grant_type=refresh_token`, the `resource` indicator and the granted scope. The client never asks for a wider scope than the grant has.
+- The client authenticates as for the code exchange. With `dpop`, the request has a DPoP proof, because the refresh token of a public client works only with its key.
+- A new refresh token in the response replaces the old one. Without one, the client keeps the old refresh token.
+- When the server refuses the refresh token with `invalid_grant`, the client discards the tokens and runs the authorization code flow. When the server refuses the client with `invalid_client`, the client also discards the registration.
+
+`lastFailure` gives the step `refresh` for a refused refresh request. The authorization server decides if it issues refresh tokens. The client asks for `offline_access` when the server lists it.
+
+## Store tokens
+
+Without a storage, the client keeps the registration and the tokens in memory only. A new process then needs a new authorization. The `storage` option takes a `mcp.auth.TokenStorage`. Then a new process uses the stored record and does not open the browser.
+
+```zig
+var keychain = mcp.auth.KeychainTokenStorage.init(io, gpa, .{ .service = "my-app", .environ_map = init.environ_map }) catch |err| switch (err) {
+    error.KeychainUnavailable => return useFileStorage(),
+    else => return err,
+};
+defer keychain.deinit();
+var oauth: mcp.auth.OAuthClient = .init(io, gpa, .{
+    .registration = .dynamic,
+    .authorize = .{ .callback = .{ .open = openInBrowser } },
+    .storage = keychain.storage(),
+});
+```
+
+The key of a record is the issuer of the authorization server, the resource and the identity of the client. The identity is the client ID of the pre-registered credentials, the client ID metadata document URL, or the client name and the redirect URI. Set `storage_identity` to keep the records of two accounts apart.
+
+A record has the client registration, the access token, its expiry, the refresh token, the granted scopes and the DPoP binding. The serialization is JSON with a version. The storage does not get the secret of pre-registered credentials. The SDK erases the buffers with secrets after use.
+
+What the client does with a storage:
+
+1. At the first challenge for an issuer, it loads the record. A valid stored token goes out without registration and authorization.
+2. A stored token that expires soon gets a refresh. The user sees no browser.
+3. It saves the record after each registration, token response and refresh.
+4. It deletes the record when the protected resource names another authorization server.
+5. It deletes the record when the token endpoint refuses the client with `invalid_client`.
+6. It removes the tokens from the record when the server refuses the refresh token.
+7. It skips stored tokens of another DPoP key, because such a token does not work with the new key.
+
+| Storage | Where | Protection |
+| --- | --- | --- |
+| `MemoryTokenStorage` | The memory of the process | The records go away with the process. |
+| `FileTokenStorage` | One file for each record in a private directory | AES-256-GCM with a key of the application and a random nonce for each write. The file name is an HMAC of the key, so it does not tell the issuer. The mode is `0600` in a `0700` directory on POSIX systems. Windows gives the user an owner-only access control list. |
+| `KeychainTokenStorage` | The keychain of the host | The keychain encrypts the data for the user. |
+
+### File storage
+
+`FileTokenStorage.init` creates the directory when it is not there. The parent must exist. Other accounts must not be able to add, delete or rename entries in the directory, else `init` gives `error.DirectoryNotPrivate`. A write goes to a temporary file, and a rename puts it in place. A changed file, a wrong key and a file under the name of another record give `error.InvalidRecord`. The client then deletes the record and authorizes again.
+
+Keep the key of the application in a safe location. It protects all records.
+
+### Keychain storage
+
+| System | Backend | Notes |
+| --- | --- | --- |
+| Windows | Generic credentials of the Credential Manager (`CredWriteW`, `CredReadW`, `CredDeleteW`) | A credential holds 2560 bytes or less. The backend splits a larger record into chunks with one random generation. A read accepts only chunks of one generation. `persist` selects `local_machine` (the default) or `enterprise`. |
+| macOS | Generic password items of Keychain Services (`SecItemAdd`, `SecItemCopyMatching`, `SecItemUpdate`, `SecItemDelete`) | The SDK loads the Security and CoreFoundation frameworks at run time with `std.DynLib`. A build for macOS needs no SDK of Apple. |
+| Linux and other POSIX systems | The Secret Service API<sup>[26](#ref-26)</sup> on the D-Bus bus<sup>[27](#ref-27)</sup> of the user | The SDK has its own small D-Bus client. It reads `DBUS_SESSION_BUS_ADDRESS` from `environ_map`, else it uses `$XDG_RUNTIME_DIR/bus`. |
+
+`init` checks that the keychain answers. A host without a keychain gives `error.KeychainUnavailable`. Examples are a Linux server without a D-Bus bus or without a Secret Service, and a Windows service logon. Use `FileTokenStorage` then. The example `client_cli` shows this fallback.
+
+The Secret Service backend uses the items of the `default` collection. The secret goes to the service with the algorithm `plain`, without encryption. The bus is a local Unix socket that only the user and the administrator can reach. An encrypted transfer protects against no extra attacker, because a peer on the bus can ask the service for the secret too. For a locked collection, the service shows its unlock prompt. With `allow_prompt = false`, the storage gives `error.KeychainLocked`.
+
+The SDK does not use the key retention service of the Linux kernel. Its keys go away at a reboot, so it is not a durable storage.
 
 ## Protect a server
 
@@ -401,3 +471,5 @@ The official conformance suite runs 25 scored `auth/*` scenarios for revision 20
 23. <a name="ref-23"></a> [MCP-EXT-AUTH-WIF](Bibliography#mcp-ext-auth-wif): Workload Identity Federation.
 24. <a name="ref-24"></a> [RFC7638](Bibliography#rfc7638): JSON Web Key (JWK) Thumbprint.
 25. <a name="ref-25"></a> [OIDC-DISCOVERY](Bibliography#oidc-discovery): OpenID Connect Discovery 1.0.
+26. <a name="ref-26"></a> [FDO-SECRET-SERVICE](Bibliography#fdo-secret-service): Secret Service API Draft.
+27. <a name="ref-27"></a> [FDO-DBUS-SPEC](Bibliography#fdo-dbus-spec): D-Bus Specification.

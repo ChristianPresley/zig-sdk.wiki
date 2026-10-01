@@ -65,7 +65,7 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 | A custom transport on RFC 6455 connections (`WebSocket`) | Done in [pull request 14](https://github.com/ChristianPresley/zig-sdk/pull/14) | [Transport WebSocket](Transport-WebSocket) |
 | Rate limits per principal for tools and logging | Done in [pull request 11](https://github.com/ChristianPresley/zig-sdk/pull/11). The limits are off by default. | [Limits and Security](Limits-and-Security#rate-limits) |
 | An authorization server | Done in [pull request 15](https://github.com/ChristianPresley/zig-sdk/pull/15). The conformance scenarios `authorization-server-metadata-endpoint` and `authorization-code-grant` pass. | [Authorization Server](Authorization-Server) |
-| Token storage in the keychain of the host | Open | [Authorization](Authorization) |
+| Token storage in the keychain of the host | Done in [pull request 16](https://github.com/ChristianPresley/zig-sdk/pull/16). The OAuth client also refreshes its tokens. The keychain is the Credential Manager on Windows, Keychain Services on macOS and the Secret Service on Linux. | [Authorization](Authorization#store-tokens) |
 
 ## Known limits
 

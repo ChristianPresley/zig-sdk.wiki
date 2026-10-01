@@ -4,7 +4,7 @@
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks, of WebSocket and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to the zig-sdk release after 0.1.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release.
 
 ## Secure defaults
 
@@ -149,6 +149,18 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A client cannot get more rate limit tokens with more WebSocket connections | `transport/websocket.zig` | `websocket rate limits: the connections of one IP address share the bucket of the address` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
 
+## Token storage threats
+
+| Requirement | Module | Test |
+| --- | --- | --- |
+| A refresh never asks for a wider scope than the grant has, and a step-up needs a new grant | `auth/oauth_client.zig` | `oauth client never asks for a wider scope with a refresh token`, `oauth client does not use the refresh token for a step-up` |
+| A rotated refresh token replaces the old one, and the client discards a refused refresh token | `auth/oauth_client.zig` | `oauth client refreshes the access token before it expires and keeps the rotated refresh token`, `oauth client runs the authorization code flow when the server refuses the refresh token` |
+| A refresh of a DPoP-bound grant carries a proof, and the client skips stored tokens of another DPoP key | `auth/oauth_client.zig` | `oauth client sends a DPoP proof with the refresh token`, `oauth client skips stored tokens of another DPoP key and keeps the registration` |
+| AES-256-GCM encrypts and authenticates each token file. The file name does not tell the issuer, and a moved or changed file does not decrypt. | `auth/token_storage.zig` | `file token storage encrypts each record and detects a change` |
+| Only the user can read the token files: mode `0600` in a `0700` directory, or an owner-only list on Windows | `auth/token_storage.zig`, `transport/socket_dir.zig`, `transport/windows_acl.zig` | `file token storage gives the owner only access to the directory and the files` |
+| A record works only for its key: the issuer, the resource and the client. A new authorization server deletes the record of the old one. | `auth/token_storage.zig`, `auth/oauth_client.zig` | `a record serializes to versioned JSON and parses back for its key only`, `oauth client deletes the stored record when the issuer changes or the server refuses the client` |
+| The keychain backends erase the buffers with secrets, and the D-Bus client authenticates as the user of the process | `auth/keychain.zig`, `auth/keychain/*.zig` | `d-bus client authenticates with EXTERNAL and keeps a signal of the bus`, `secret service backend keeps, replaces and deletes a record on a fake bus` |
+
 ## Authorization server threats
 
 | Requirement | Module | Test |
@@ -164,7 +176,9 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 ## Not covered yet
 
-- An external security review of the TLS code.
+- An external security review of the TLS code. The internal review is in `docs/security/tls-review.md` in the repository.
+- The encrypted transfer of the Secret Service (`dh-ietf1024-sha256-aes128-cbc-pkcs7`). The backend uses `plain` on the local bus.
+- A lock between processes that share one token storage. When two processes rotate one refresh token, one of them authorizes again.
 
 The [Roadmap](Roadmap#items-of-milestone-m12) lists these items.
 

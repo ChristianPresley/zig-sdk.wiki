@@ -25,6 +25,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
 | OAuth 2.1 authorization server | Release after 0.1.0. See [Authorization Server](Authorization-Server). |
+| Refresh tokens and token storage in the keychain of the host | Release after 0.1.0. See [Authorization](Authorization#store-tokens). |
 | OAuth client credentials and enterprise-managed authorization extensions | Release after 0.1.0. See [Authorization](Authorization). |
 | DPoP-bound tokens and workload identity federation (draft authorization extensions) | Release after 0.1.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |
