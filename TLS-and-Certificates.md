@@ -135,6 +135,62 @@ A peer that offers only PKCS#1 v1.5 schemes gets a `handshake_failure` alert, be
 
 The SDK verifies an RSA-PSS `CertificateVerify` only for a modulus of 2048, 3072 or 4096 bits. A key of another size, for example 2560 bits, loads and signs. But an SDK peer then refuses its `CertificateVerify` with `decrypt_error`. The SDK also verifies the `rsa_pss_pss_*` schemes of a peer with an `id-RSASSA-PSS` certificate, but it cannot sign with such a key.
 
+## AEGIS cipher suites
+
+The SDK supports the two AEGIS cipher suites of TLS 1.3: `TLS_AEGIS_128L_SHA256` (0x1307) and `TLS_AEGIS_256_SHA512` (0x1306). AEGIS is a family of AEAD algorithms on the AES round function. TLS uses the variants with a 128-bit tag.
+
+| Suite | Key | Nonce and IV | Tag | Hash of the key schedule |
+| --- | --- | --- | --- | --- |
+| `AEGIS_128L_SHA256` | 16 bytes | 16 bytes | 16 bytes | SHA-256 |
+| `AEGIS_256_SHA512` | 32 bytes | 32 bytes | 16 bytes | SHA-512 |
+
+The AEGIS suites are off by default. The default lists of the client and the server do not contain them. To enable AEGIS, give a list with the AEGIS suites to the `cipher_suites` option of the client and of the server. The list `tls.suites.default_suites_with_aegis` has the default suites and the two AEGIS suites. On a CPU with AES hardware, that list puts AEGIS-128L first. On other CPUs, ChaCha20-Poly1305 goes first.
+
+```zig
+const tls_server = try mcp.tls.Server.init(.{
+    .chains = &chains,
+    .cipher_suites = mcp.tls.suites.default_suites_with_aegis,
+});
+const http = try mcp.transport.HttpClient.init(io, gpa, .{
+    .url = "https://mcp.example.com/mcp",
+    .tls = .{ .trust = .{ .ca_set = &cas }, .cipher_suites = mcp.tls.suites.default_suites_with_aegis },
+});
+```
+
+Limits:
+
+- A peer without AEGIS gets a default suite. The handshake does not fail.
+- The specification of AEGIS is an Internet-Draft. OpenSSL 3.5 does not have the AEGIS suites. The TLS client of the Zig standard library has them, and the tests run it against the SDK server.
+
+## Record padding
+
+Padding adds zero bytes to the inner plaintext of each encrypted record (RFC 8446 section 5.4). It hides the length of the content from an observer of the network. It costs bandwidth.
+
+The `padding` option of the client and of the server sets the policy. Its type is `tls.Padding`:
+
+| Policy | What it does |
+| --- | --- |
+| `.none` | No padding. This is the default. |
+| `.{ .block = n }` | Pads the inner plaintext to a multiple of `n` bytes. The values 0 and 1 add no padding. |
+| `.{ .random = n }` | Adds a random number of zero bytes to each record, from 0 to `n`. |
+
+The inner plaintext is the content, the content type byte and the padding. The policy applies to all encrypted records: handshake messages, application data, key updates and alerts. To change the policy of an open connection, call `Connection.setPadding`. The HTTP client takes the policy in `HttpClient.TlsSetup.padding`.
+
+```zig
+const tls_server = try mcp.tls.Server.init(.{
+    .chains = &chains,
+    .padding = .{ .block = 1024 },
+});
+```
+
+Limits:
+
+- Padding stops at an inner plaintext of 2^14 bytes. A record with 2^14 bytes of content gets no padding. No record gets past the limit of RFC 8446, 2^14 + 1 bytes of inner plaintext.
+- The TLS client of the Zig standard library refuses a handshake record with 2^14 + 1 bytes of inner plaintext. The padding limit of 2^14 bytes keeps padded records in the limit of that client.
+- The receiver removes the padding. A record with only zero bytes is an unexpected message. A record with more than 2^14 + 1 bytes of inner plaintext is a record overflow.
+- The random policy gets its seed from the secure random source of `io`.
+- Padding does not hide the number of records or the time between them. Plaintext records have no padding: ClientHello, ServerHello and HelloRetryRequest.
+
 ## Configuration
 
 `mcp.tls.Server.Config` has these fields:
