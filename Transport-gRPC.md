@@ -68,6 +68,7 @@ Other cases:
 
 - The client connects with cleartext HTTP/2 and prior knowledge, or with TLS and ALPN `h2`. The server refuses a TLS client that negotiated another protocol.
 - The client sends `SETTINGS_ENABLE_PUSH = 0`. A `PUSH_PROMISE` frame is a protocol error.
+- A `PING`, `PRIORITY`, `RST_STREAM`, `SETTINGS` or `WINDOW_UPDATE` frame with a wrong length is a connection error `FRAME_SIZE_ERROR`.
 - Flow control applies in both directions. The server advertises a window of 1 MiB per stream and 4 MiB per connection.
 - The client keeps one connection per channel and opens a new one when the connection is gone.
 - The HPACK encoder never adds to the dynamic table, and it never adds the `authorization` metadata to an index.
@@ -77,7 +78,7 @@ Other cases:
 | Limit | Default | On overflow |
 | --- | --- | --- |
 | Concurrent streams per connection | `limits.max_in_flight_requests` (256) | `REFUSED_STREAM` |
-| Frame size | 16384 octets | Connection error `PROTOCOL_ERROR` |
+| Frame size | 16384 octets | Connection error `FRAME_SIZE_ERROR` |
 | Header list | 8 KiB | `ENHANCE_YOUR_CALM` |
 | Header block across `CONTINUATION` frames | 32 KiB | Connection error `PROTOCOL_ERROR` |
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |

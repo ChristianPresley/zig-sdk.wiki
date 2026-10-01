@@ -142,7 +142,7 @@ Every wiki page has this shape:
 5. Sections. A citation is a superscript number that links to the References section.
 6. A References section. Each item has an anchor and links to a key of the [Bibliography](Bibliography).
 
-The linter checks the marker, the **Applies to** line, the citations and the references (PRJ-8). The sidebar `_Sidebar.md` and the footer `_Footer.md` do not have the template.
+The linter checks the marker, the **Applies to** line, the citations and the references (PRJ-8). A page with a name that starts with `_`, for example the sidebar `_Sidebar.md` and the footer `_Footer.md`, does not have the template.
 
 ## References
 
