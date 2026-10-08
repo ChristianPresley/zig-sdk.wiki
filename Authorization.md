@@ -4,7 +4,7 @@
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers. The SDK also has an authorization server, see [Authorization Server](Authorization-Server).
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `application_type`, `lastFailure`, `token_type`, the scope hierarchies and the principal binding: the same release. DPoP, workload identity federation and the `auth` option of the WebSocket server: the same release. Refresh tokens and the token storage: the same release. `ca_bundle`, `proxy` and the storage that more clients share: zig-sdk 0.4.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `application_type`, `lastFailure`, `token_type`, the scope hierarchies and the principal binding: the same release. DPoP, workload identity federation, the `auth` option of the WebSocket server, the refresh tokens and the token storage: the same release. `ca_bundle`, `proxy` and the storage that more clients share: zig-sdk 0.4.0. The time limits `timeout` and `prompt_timeout` of the keychain storage: `main` after zig-sdk 0.4.0, in no release yet.
 
 ## Use the client
 
@@ -175,6 +175,8 @@ Keep the key of the application in a safe location. It protects all records.
 `init` checks that the keychain answers. A host without a keychain gives `error.KeychainUnavailable`. Examples are a Linux server without a D-Bus bus or without a Secret Service, and a Windows service logon. Use `FileTokenStorage` then. The example `client_cli` shows this fallback.
 
 The Secret Service backend uses the items of the `default` collection. The secret goes to the service with the algorithm `plain`, without encryption. The bus is a local Unix socket that only the user and the administrator can reach. An encrypted transfer protects against no extra attacker, because a peer on the bus can ask the service for the secret too. For a locked collection, the service shows its unlock prompt. With `allow_prompt = false`, the storage gives `error.KeychainLocked`.
+
+Each answer of the bus and of the Secret Service has the time limit `timeout`, 25 seconds by default. A service that does not answer in time gives `error.KeychainUnavailable`. The answer of the user to a prompt has the time limit `prompt_timeout`, 5 minutes by default. A prompt without an answer in time gives `error.KeychainLocked`. Null waits without a limit. When the `Io` cannot run a task concurrently, the storage can wait without a limit.
 
 The SDK does not use the key retention service of the Linux kernel. Its keys go away at a reboot, so it is not a durable storage.
 
