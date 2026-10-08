@@ -1,10 +1,39 @@
 # Release Notes
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
 
 This page tells you what each release of zig-sdk contains. The source is the file `CHANGELOG.md` of the repository<sup>[1](#ref-1)</sup>. Each GitHub release has the same section of the changelog<sup>[2](#ref-2)</sup>. The [Versioning](Versioning) page tells you how the version numbers change.
 
-**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0 and 0.4.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0.
+
+## 0.5.0 (2026-10-08)
+
+A minor release with time limits for the keychain storage on Linux and a fix for Unix sockets on Windows. One change breaks the public API. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The file `CHANGELOG.md` has the full list, and the tag is [`v0.5.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.0).
+
+### Keychain storage
+
+- `KeychainTokenStorage.Options.timeout` and `secret_service.Options.timeout` set the time limit for each answer of the D-Bus bus and of the Secret Service. The default is 25 seconds. A service that does not answer in time gives `error.KeychainUnavailable`. Before, the Secret Service backend waited without a limit.
+- `KeychainTokenStorage.Options.prompt_timeout` and `secret_service.Options.prompt_timeout` set the time limit for the answer of the user to a prompt. The default is 5 minutes. A prompt without an answer in time gives `error.KeychainLocked`.
+- The D-Bus client connects to an abstract address with a socket that does not block. Before, this connect waited without a limit, and a cancel did not stop it.
+
+See [Authorization](Authorization#store-tokens).
+
+### Transports
+
+- On Windows, the Unix socket transport sees each close of the peer. The Windows driver of Unix sockets can lose the close when a receive starts at about the same time. Before, the server kept such a connection and its place in `limits.unix_socket.max_connections` until shutdown. A request of the client waited until its timeout. Now each read first waits in a poll of the socket. See [Transport Unix Socket](Transport-Unix-Socket#platforms).
+
+### Corrections to the notes of 0.4.0
+
+- For an `http` URL, the proxy can read the requests, because that tunnel has no TLS. For an `https` URL, the proxy sees only the host and the port of the server.
+- The warning of the scope `mcp_router` for an error response with a null id also has the error code of the response.
+
+### Tests
+
+- On Windows, the fake D-Bus server of the keychain tests serves each connection in its own task.
+
+### Changes that break the API
+
+- `dbus.Connection.open` has a fifth parameter, the time limit for each answer of the bus. Null waits without a limit, as before. At the limit, the functions of the connection return `dbus.Error.Timeout`, and the connection is then not usable.
 
 ## 0.4.0 (2026-10-07)
 

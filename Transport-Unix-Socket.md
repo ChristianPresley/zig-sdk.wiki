@@ -1,10 +1,10 @@
 # Transport Unix Socket
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
 
 The Unix socket transport carries JSON-RPC messages over a stream socket at a file system path. It is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the framing of the stdio transport<sup>[2](#ref-2)</sup>: each line is one JSON-RPC message. The transport keeps the JSON-RPC format, the message patterns and the request metadata. It is in the module `mcp.transport.unix`.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0. The notifications of the client, inline notifications and the frames that the client cannot read: zig-sdk 0.4.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0. The notifications of the client, inline notifications and the frames that the client cannot read: zig-sdk 0.4.0. The poll before each read on Windows: zig-sdk 0.5.0.
 
 ## The server
 
@@ -98,6 +98,8 @@ Linux, macOS and the BSD systems have Unix domain sockets. The path must fit int
 During `bind` the socket is in a private directory with an 11-byte name next to the path. Thus the path of the directory of the socket plus 14 bytes must also fit.
 
 Windows has Unix domain sockets from Windows 10 version 1803. `mcp.transport.unix.supported` is a compile-time value. On Windows, it depends on the minimum Windows version of the build target. On Windows, the SDK resolves a relative path against the current directory.
+
+On Windows, the driver of Unix sockets can lose the close of the peer. This occurs when a receive starts at about the same time as the close. Thus on Windows, each read of the server and the client first waits in a poll until data comes or the connection ends. Each poll stops after one second and starts again. On Linux and macOS, the transport reads without a poll.
 
 When `Options.mode` has no group and other bits, the server gives the socket file a protected access control list. The list allows access only to the user of the process. Windows checks this list when a client connects. When Windows does not set the list, `bind` fails with `error.AccessControlFailed`. Another mode keeps the list that the file inherits from the directory.
 

@@ -1,6 +1,6 @@
 # zig-sdk
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
 
 zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and five transports: stdio, Streamable HTTP, gRPC, Unix socket and WebSocket. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
@@ -28,6 +28,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
 | OAuth 2.1 authorization server | Version 0.2.0. See [Authorization Server](Authorization-Server). |
 | Refresh tokens and token storage in the keychain of the host | Version 0.2.0. See [Authorization](Authorization#store-tokens). |
+| Time limits for the keychain storage on Linux | Version 0.5.0. See [Authorization](Authorization#store-tokens). |
 | OAuth client credentials and enterprise-managed authorization extensions | Version 0.2.0. See [Authorization](Authorization). |
 | DPoP-bound tokens and workload identity federation (draft authorization extensions) | Version 0.2.0. See [Authorization](Authorization). |
 | gRPC transport (JSON-RPC tunnel over HTTP/2) | Done. See [Transport gRPC](Transport-gRPC). |

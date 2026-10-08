@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
 
-This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates. The section [Items of release 0.4.0](#items-of-release-040) lists the work after the milestones.
+This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates. The sections [Items of release 0.4.0](#items-of-release-040) and [Items of release 0.5.0](#items-of-release-050) list the work after the milestones.
 
-**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0 and 0.4.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0.
 
 ## Milestones
 
@@ -89,6 +89,18 @@ Most items of pull requests 23 to 25 come from the plan of the `vscode` bridge o
 | Loopback connect and listen with more tries, for the tests on Windows (`util.loopback`) | Done in [pull request 29](https://github.com/ChristianPresley/zig-sdk/pull/29) | [Release Notes](Release-Notes) |
 | A header block on a peer stream that the connection reset | Done in [pull request 30](https://github.com/ChristianPresley/zig-sdk/pull/30). The connection ignores the block for the last 64 streams that it reset. | [Transport gRPC](Transport-gRPC#header-blocks) |
 | Release 0.4.0 | Done. [Pull request 26](https://github.com/ChristianPresley/zig-sdk/pull/26) has the release commit. [Pull request 31](https://github.com/ChristianPresley/zig-sdk/pull/31) moves the items of pull requests 27 to 30 into the release. The tag [`v0.4.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.4.0) is on commit `8334b15`. | [Release Notes](Release-Notes) |
+
+## Items of release 0.5.0
+
+Pull requests 32 to 34 add time limits for the keychain storage on Linux and fixes for Unix sockets on Windows.
+
+| Item | State | Page |
+| --- | --- | --- |
+| Time limits for each wait of the D-Bus client and the Secret Service backend (`timeout` and `prompt_timeout`) | Done in [pull request 33](https://github.com/ChristianPresley/zig-sdk/pull/33) | [Authorization](Authorization#store-tokens) |
+| A connect to an abstract D-Bus address that does not block | Done in [pull request 33](https://github.com/ChristianPresley/zig-sdk/pull/33) | [Authorization](Authorization#store-tokens) |
+| The close of the peer on a Unix socket of Windows, also when the driver loses it | Done in [pull request 34](https://github.com/ChristianPresley/zig-sdk/pull/34). Each read first waits in a poll of the socket. | [Transport Unix Socket](Transport-Unix-Socket#platforms) |
+| The fake D-Bus server of the keychain tests on Windows | Done in [pull request 32](https://github.com/ChristianPresley/zig-sdk/pull/32) | [Release Notes](Release-Notes) |
+| Release 0.5.0 | Done. [Pull request 35](https://github.com/ChristianPresley/zig-sdk/pull/35) has the release commit. The tag [`v0.5.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.0) is on commit `38c8143`. | [Release Notes](Release-Notes) |
 
 ## Known limits
 
