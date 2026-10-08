@@ -1,10 +1,10 @@
 # Deprecated Features
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 Revision 2026-07-28 keeps some features of older revisions in a deprecated state<sup>[1](#ref-1)</sup>. The SDK provides them behind explicit options. All options are off by default, except dynamic client registration in `OAuthClient`. The specification plans their removal not before 2027-07-28. A later SDK release then removes the options.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The checks of sampling requests, the rate limit of log messages and dynamic client registration in `AuthorizationServer`: zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The checks of sampling requests, the rate limit of log messages and dynamic client registration in `AuthorizationServer`: zig-sdk 0.2.0. `RequestOptions.log_level`: zig-sdk 0.4.0.
 
 ## Server options
 
@@ -29,6 +29,7 @@ Before the server sends a sampling request, it checks the tool result rules of t
 | Feature | Option | Effect when on |
 | --- | --- | --- |
 | Log level | `Client.Options.log_level` | Every request asks for log messages at this level and above. |
+| Log level of one request | `RequestOptions.log_level` | The request asks for log messages at this level and above. It replaces `Client.Options.log_level` for the request. |
 | Dynamic client registration | `OAuthClient.Options.registration` | The default value `.dynamic` registers the client at the registration endpoint of the authorization server. With `.client_metadata_url`, the client registers itself only when the authorization server does not support client ID metadata documents. With `.pre_registered`, the client never registers itself. |
 
 ## What the SDK never provides

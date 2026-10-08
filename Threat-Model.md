@@ -1,10 +1,10 @@
 # Threat Model
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page maps the security requirements of the specification<sup>[1](#ref-1)</sup> and its security guidance<sup>[2](#ref-2)</sup> to the modules and tests of the SDK. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA and X25519MLKEM768 apply to zig-sdk 0.2.0. The rows of the certificate checks, of WebSocket, of the token storage and of the authorization server apply to the same release. The rows of the timeouts, the cancellation, the header values, the principal binding, the URL checks and the cache scope apply to the same release. The rows of gRPC, of the TLS records and of the message lengths apply to the same release. The rows of the HTTP time limits, the JSON depth and the filter size apply to zig-sdk 0.3.0.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The rows of the Unix socket, the regular expressions, the extensions, the icons, RSA, X25519MLKEM768 and the certificate checks apply to zig-sdk 0.2.0. The rows of WebSocket, the token storage, the authorization server, the timeouts, the cancellation and the header values apply to the same release. The rows of the principal binding, the URL checks, the cache scope, gRPC, the TLS records and the message lengths apply to the same release. The rows of the HTTP time limits, the JSON depth and the filter size apply to zig-sdk 0.3.0. The rows of the client memory, the client router, the proxy, HTTP/2, the shared storage, the CA bundle, the stdio process and `_meta`: zig-sdk 0.4.0.
 
 ## Secure defaults
 
@@ -17,6 +17,8 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | Client cache | Off. Private results stay with one credential. | A cached result of one user never goes to another user. |
 | Request timeout | 60 s, at most 600 s, not extended by progress | A server that never answers cannot block the client for all time. |
 | Body and line limits | 4 MiB per HTTP body, 16 MiB per stdio line | Bounded memory per request. |
+| Response limits of the HTTP client | 4 MiB per JSON body and per SSE event, 256 bytes per SSE event ID | Bounded memory per message, also on a long stream. |
+| Proxy of the HTTP client and the OAuth client | None, unless the application gives an environment or a proxy URL | For an `https` URL, a proxy sees only the host and the port of the server. The credentials of a proxy URL go only to the proxy. |
 | Schema validation | Every tool call, no network `$ref` | A schema cannot make the server fetch a URL. |
 | TLS | TLS 1.3 only, no resumption, no early data | The smallest safe protocol surface. |
 | TLS key exchange | X25519MLKEM768 first | Recorded TLS traffic stays secret also against a future quantum computer. |
@@ -57,6 +59,18 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A slow client cannot keep an HTTP connection without end: a late head or body gets HTTP 408, and an idle connection closes | `transport/http.zig` | `http limits: a request head that does not arrive in head_timeout gets 408`, `http limits: the server closes a keep-alive connection after idle_timeout without a response`, `http limits: a request body that does not arrive in idle_timeout gets 408` |
 | The HTTP server shutdown does not wait for a peer that sends nothing | `transport/http.zig` | `http shutdown ends a connection that sends nothing, also without time limits` |
 | A deeply nested message gets `-32700` before the parse and cannot exhaust the stack | `json.zig`, `jsonrpc/message.zig`, `transport/http.zig`, `transport/stdio.zig` | `the depth check counts brackets outside strings`, `parseTree rejects a text that std.json.Stringify cannot write`, `stdio server answers a message deeper than limits.json_max_depth with a parse error`, `http limits: a message deeper than json_max_depth gets -32700` |
+| One SSE event has a size limit, and a long event ID cannot make each event use a copy of it | `transport/sse.zig`, `transport/http_client.zig` | `parser rejects an event over max_event_bytes that comes in many feeds`, `parser ignores a long event ID, thus many small events after it use little memory`, `http client: one SSE event or a JSON body over max_response_bytes ends the exchange with error.InvalidFrame` |
+| A response over the size limit fails the request, and the client does not send the request again | `transport/http_client.zig`, `client/Client.zig` | `http client: the client does not send an idempotent request again after a JSON body over max_response_bytes` |
+| A frame that the client cannot read makes its request fail at once, and the client cancels the request on the server | `transport/router.zig`, `util/line_framer.zig`, `transport/stdio.zig` | `a frame that the router cannot read makes the request with its id fail`, `an error response with a null id does not fail a request that got a frame`, `a frame that the stdio client cannot read makes its request fail at once` |
+| A log line of the client for a dropped frame has only the reason, the request id and the error code. A log line has no control character from a header of the server. | `transport/router.zig`, `transport/http_client.zig` | `the warning of a dropped frame has the reason and a short request id only`, `the log text of a header value of the server has no control characters` |
+| For an `https` URL, a proxy sees only the host and the port of the server. The proxy gets the credentials of its URL only in the `CONNECT` request. | `transport/proxy.zig`, `transport/http1.zig` | `the HTTP client reaches an HTTPS server through a CONNECT proxy with Basic credentials`, `the CONNECT request and its answer` |
+| A proxy from the environment never gets a loopback host. The `Proxy` header of a request to a web server cannot set the proxy of an `http` URL. | `transport/proxy.zig` | `loopback hosts`, `the proxy of the environment`, `the NO_PROXY match` |
+| The stdio client never signals a process ID after the reap, and it ends a server that closes its output but does not exit | `transport/stdio.zig` | `a process that a restart spawns after kill started gets the kill signal`, `stdio client ends a server that closes its output and runs on` |
+| A gRPC response that the server sends before it reads the request message stays readable after the reset | `grpc/http2/Connection.zig` | `grpc: a response before the request message stays readable after the reset`, `a complete response before the end of the request stays readable after the reset`, `a complete response before the end of the request stays readable after a CANCEL reset` |
+| A peer cannot fill the concurrent streams of an HTTP/2 connection with requests that the server refuses | `grpc/http2/Connection.zig` | `a refused request frees its stream and keeps the HPACK table of the connection` |
+| A size error of the HPACK decoder keeps the dynamic table in sync with the peer | `grpc/http2/hpack/hpack.zig` | `a size error keeps the dynamic table the same as the table of the encoder` |
+| A header block on a stream that the server reset does not end the connection. A block on a stream that the client did not open ends it. | `grpc/http2/Connection.zig` | `a header block on a stream that this side reset is ignored`, `a header block on a stream id that this side did not reset ends the connection`, `the connection remembers the last remembered_resets streams that it reset` |
+| A gRPC call that stops does not keep its stream or its task, and a header block over the limit cannot stop the connection | `grpc/http2/Connection.zig`, `grpc/transport/grpc_server.zig`, `grpc/transport/grpc_client.zig` | `a cancel from another task wakes the task that waits on the stream`, `stopWaits ends each wait on the stream while the connection wakes its waiters`, `a cancel before the stream has an id keeps the stream from the peer`, `a header block over the limit gives ENHANCE_YOUR_CALM after the connection unlocks` |
 
 ## Request threats
 
@@ -109,6 +123,8 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A workload JWT has a trusted issuer, a signature of a key of that issuer and the token endpoint as audience. Its lifetime is short, and the policy accepts its workload. | `auth/workload_identity.zig` | `workload JWT validation rules` |
 | The workload identity client does not send a refused JWT again and does not change the grant type | `auth/workload_identity.zig` | `workload identity: a workload JWT as a grant, with keys from OpenID Connect Discovery`, conformance `auth/wif-jwt-bearer` |
 | Key discovery for workload JWTs uses only https and checks the `issuer` of the configuration | `auth/workload_identity.zig` | design: `KeyDiscovery.fetchJwks` |
+| With `ca_bundle`, the OAuth client verifies each server against the bundle only, and `std.http.Client` never gets the bundle | `auth/common.zig`, `auth/oauth_client.zig` | `the fetcher verifies a server against its ca_bundle only, and the HTTP client of std never gets the bundle`, `authorization code flow over HTTPS with the CA of the ca_bundle option` |
+| Through a proxy, the OAuth client speaks TLS to the server inside the tunnel | `auth/common.zig`, `transport/proxy.zig` | `authorization code flow over HTTPS through a CONNECT proxy` |
 
 ## TLS threats
 
@@ -159,6 +175,8 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A value from a peer cannot add a header to a request of the SDK clients. Examples are an access token and a URL from metadata. | `util/http_syntax.zig`, `transport/http1.zig`, `transport/websocket.zig`, `auth/common.zig` | `a request head with CR or LF in a part is refused`, `the fetcher refuses a URL or a header with CR or LF before it sends a request`, `a token response with an access token that is not a token68 value is a failure` |
 | Every request has a timeout, and progress does not extend it | `client/Client.zig` | `client gives every request a default timeout and a maximum timeout, but not a listen stream`, `client cancels a request at the default timeout although progress keeps arriving` |
 | A listen stream without its acknowledgment ends at a time limit | `client/Client.zig`, `transport/Transport.zig` | `http client: a listen stream without its acknowledgment in listen_ack_timeout ends with error.Timeout` |
+| A long listen stream does not make the memory of its request larger | `client/Client.zig` | `a long listen stream over stdio does not make the request arena larger`, `a long listen stream over the memory link does not make the request arena larger` |
+| A key of `RequestOptions.meta` cannot replace a `_meta` key that the SDK owns | `client/Client.zig`, `protocol/meta.zig` | `extra _meta entries reach the server and SDK-owned keys fail the request`, `the SDK owns its request keys and no other key of the prefix`, `the entries of the SDK replace extra _meta entries with the same key` |
 
 ## Token storage threats
 
@@ -167,6 +185,8 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 | A refresh never asks for a wider scope than the grant has, and a step-up needs a new grant | `auth/oauth_client.zig` | `oauth client never asks for a wider scope with a refresh token`, `oauth client does not use the refresh token for a step-up` |
 | A rotated refresh token replaces the old one, and the client discards a refused refresh token | `auth/oauth_client.zig` | `oauth client refreshes the access token before it expires and keeps the rotated refresh token`, `oauth client runs the authorization code flow when the server refuses the refresh token` |
 | A refresh of a DPoP-bound grant carries a proof, and the client skips stored tokens of another DPoP key | `auth/oauth_client.zig` | `oauth client sends a DPoP proof with the refresh token`, `oauth client skips stored tokens of another DPoP key and keeps the registration` |
+| Clients that share one storage use the tokens that another client refreshed, and do not write over a record that another client changed | `auth/oauth_client.zig` | `oauth clients that share a file storage use the tokens that the other client refreshed`, `oauth client takes the tokens of another process that rotated the refresh token during the refresh`, `oauth client removes refused tokens from the storage only when no other client changed the record`, `oauth client deletes the stored record after a refused client only when no other client changed the record` |
+| A record of another client ID with tokens of another DPoP key does not replace the registration and the refresh token of the client | `auth/oauth_client.zig` | `oauth client keeps its registration and refresh token when a record of another client ID has tokens of another DPoP key` |
 | AES-256-GCM encrypts and authenticates each token file. The file name does not tell the issuer, and a moved or changed file does not decrypt. | `auth/token_storage.zig` | `file token storage encrypts each record and detects a change` |
 | Only the user can read the token files: mode `0600` in a `0700` directory, or an owner-only list on Windows | `auth/token_storage.zig`, `transport/socket_dir.zig`, `transport/windows_acl.zig` | `file token storage gives the owner only access to the directory and the files` |
 | A record works only for its key: the issuer, the resource and the client. A new authorization server deletes the record of the old one. | `auth/token_storage.zig`, `auth/oauth_client.zig` | `a record serializes to versioned JSON and parses back for its key only`, `oauth client deletes the stored record when the issuer changes or the server refuses the client` |
@@ -189,7 +209,7 @@ This page maps the security requirements of the specification<sup>[1](#ref-1)</s
 
 - An external security review of the TLS code. The internal review is in `docs/security/tls-review.md` in the repository.
 - The encrypted transfer of the Secret Service (`dh-ietf1024-sha256-aes128-cbc-pkcs7`). The backend uses `plain` on the local bus.
-- A lock between processes that share one token storage. When two processes rotate one refresh token, one of them authorizes again.
+- A lock between processes that share one token storage. A client reads the record again before a refresh and after a refused refresh, and uses the tokens of the other process. Two processes can send a refresh at the same time. With refresh token rotation, the server then refuses one of them. When the other process did not save its tokens yet, the refused process authorizes again.
 
 The [Roadmap](Roadmap#items-of-milestone-m12) lists the external review. See [Limits and Security](Limits-and-Security) for the limits.
 

@@ -1,10 +1,10 @@
 # Transports
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
-A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link for tests, a gRPC binding with two services, a Unix socket transport and a WebSocket transport. This page compares the transports and links to the page of each one.
+A transport carries JSON-RPC messages between a client and a server. Revision 2026-07-28 defines stdio and Streamable HTTP<sup>[1](#ref-1)</sup>. The SDK has both, and HTTPS through its own TLS 1.3 server and client. It also has an in-memory link, a gRPC binding with two services, a Unix socket transport and a WebSocket transport. This page compares the transports and links to the page of each one.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The typed gRPC binding, the Unix socket transport and the WebSocket transport: zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The typed gRPC binding, the Unix socket transport and the WebSocket transport: zig-sdk 0.2.0. The documented limits of the in-memory link: zig-sdk 0.4.0.
 
 ## Overview
 
@@ -35,7 +35,14 @@ Set `Options.tls` to a `mcp.tls.Server` and the same HTTP server speaks TLS 1.3.
 
 ## In-memory link
 
-`mcp.transport.memory.ClientLink` gives frames from a client to a server in the same process. Tests use it. `mcp.transport.memory.Harness` sends raw frames to a server and collects the frames of the answer.
+`mcp.transport.memory.ClientLink` connects a client to a server in the same process. It has no task of its own. You can use it in production with these limits:
+
+- The handler of a request runs on the task of the caller. The events of a listen stream get to the callbacks on the task that publishes them.
+- Only the cancel token of the caller ends an exchange. The link does not obey `RequestOptions.timeout`, `limits.request_timeout` and `limits.listen_ack_timeout`.
+- The link ignores `RequestOptions.inline_notifications`.
+- A callback of a listen stream runs while the server holds the lock of the stream. Thus it must not publish an event of the same server. See [Server Guide](Server-Guide#subscriptions).
+
+`mcp.transport.memory.Harness` is for tests. It sends raw frames to a server and collects the frames of the answer.
 
 ## gRPC
 

@@ -1,10 +1,10 @@
 # Transport Unix Socket
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 The Unix socket transport carries JSON-RPC messages over a stream socket at a file system path. It is a custom transport under the rules of the specification for custom transports<sup>[1](#ref-1)</sup>. It uses the framing of the stdio transport<sup>[2](#ref-2)</sup>: each line is one JSON-RPC message. The transport keeps the JSON-RPC format, the message patterns and the request metadata. It is in the module `mcp.transport.unix`.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0. The notifications of the client, inline notifications and the frames that the client cannot read: zig-sdk 0.4.0.
 
 ## The server
 
@@ -51,6 +51,17 @@ client.connect(conn.transport());
 ```
 
 The options of `connect` are `path`, `limits`, `poll_interval` (50 ms), `on_notification` and `userdata`. The client does not start a server process, and it does not connect again after a lost connection. `close()` ends the output side and waits `limits.shutdown_grace` (2 s) for the server to close its side. `deinit()` calls `close()`.
+
+### Notifications of the client
+
+The reader task routes the frames of the connection as the stdio client does. See [Routed notifications](Transport-stdio#routed-notifications).
+
+- The reader task routes a notification only by its progress token or its subscription id, to the request in flight with that id. It drops a notification whose progress token or subscription id names no request in flight.
+- `on_notification` receives each notification without a progress token and without a subscription id. A log message of the server is such a notification, also during a request. Thus the `on_log` callback of a request gets no log messages on this transport.
+- The function runs on the reader task. It must not block: while it runs, the reader task routes no frame, and `close` does not return. The arguments `method` and `params` are valid only during the call.
+- The client obeys `RequestOptions.inline_notifications`. The reader task then calls the callbacks of the request at once, before it routes the next frame.
+
+The client makes a request fail with `error.InvalidResponse` when it cannot read a frame of the request. Examples are a line over `limits.stdio.max_line_bytes`, a line that is not valid UTF-8 and a frame that is not a JSON-RPC message. The client then sends `notifications/cancelled` for the request, because the server can still run it. See [Frames that the client cannot read](Transport-stdio#frames-that-the-client-cannot-read).
 
 ## Security
 

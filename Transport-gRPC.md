@@ -1,10 +1,10 @@
 # Transport gRPC
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 The gRPC binding is a custom transport under the custom transport rules of the specification<sup>[1](#ref-1)</sup>. It keeps the JSON-RPC message format, the request patterns and the per-request metadata. The server can also serve the typed service of the Google Cloud proto files on the same port, see [The typed binding](#the-typed-binding). This page is the normative description of the binding. The SDK provides protobuf, HPACK, HTTP/2 and gRPC itself, with no dependency.
 
-**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.1.0. The typed binding: the Google Cloud proto files of release v0.2.0, zig-sdk 0.2.0. The nested header annotations, the header value checks and the default timeout: the same release.
+**Applies to:** MCP 2026-07-28, `proto/mcp_zig_transport_v1.proto`, zig-sdk 0.1.0. The typed binding: the Google Cloud proto files of release v0.2.0, zig-sdk 0.2.0. The nested header annotations, the header value checks and the default timeout: the same release. The early responses, `Stream.stopWaits`, `CallStream`, the refused streams, the HPACK table after a size error and the header blocks after a reset: zig-sdk 0.4.0.
 
 ## The service
 
@@ -25,6 +25,7 @@ The content type is `application/grpc+proto`. A server accepts every `applicatio
 - `subscriptions/listen` is one long-lived call. The acknowledgment and every event are messages on the stream. The server ends the stream with the result and `grpc-status: 0`. The client ends it with `RST_STREAM(CANCEL)`.
 - A multi round-trip request (`input_required`) is a new call with the answers, as on the other transports.
 - Cancellation by the client is `RST_STREAM(CANCEL)`. The server cancels the request handler when it sees the reset.
+- The server can send a complete response before it reads the request message. Examples are an authorization challenge, an unknown method and the HTTP status 415. See [Early responses](#early-responses).
 - A notification from the client is a call the server answers with an empty stream and `grpc-status: 0`. Servers do not send requests.
 - A deadline travels in `grpc-timeout`. The server cancels the handler when it passes and answers `DEADLINE_EXCEEDED`. The SDK client sends the time that is left of the request timeout. A request without a timeout gets `limits.request_timeout` (60 s), so each call has a `grpc-timeout` by default. A listen stream has no default timeout.
 
@@ -64,6 +65,16 @@ Other cases:
 - A message larger than `max_message_bytes` ends with `RESOURCE_EXHAUSTED`.
 - A missing or invalid bearer token ends with `UNAUTHENTICATED` or `PERMISSION_DENIED` and a `www-authenticate` trailer.
 
+`Client.Diagnostics.http_status` has the HTTP status of the response, also when the request failed. For the trailers `UNAUTHENTICATED` and `PERMISSION_DENIED`, it has 401 and 403. A response with another HTTP status than 200 gives `error.InvalidResponse`.
+
+### Early responses
+
+The server can end a call before it reads the request message, for example with the errors above. After a complete response, the server resets a stream with `RST_STREAM(NO_ERROR)` when the request did not end<sup>[5](#ref-5)</sup>. The client then stops the request and keeps the response. Before version 0.4.0, the server sent `CANCEL`.
+
+The SDK client drops the remaining part of the request only when the server ended the stream and the stream then got a reset. The ended stream tells that the response is complete. The reset can come from the server or from the client, and its code has no effect. Thus the client also keeps the response of a server that resets with `CANCEL`, for example a server of version 0.3.0. In this state, `sendHeaders` and `sendData` of a client stream send nothing and give no error, and the client reads the response.
+
+Before version 0.4.0, a reset that came before the request message made the send fail with `error.StreamReset`. The transport then lost the response, and the client returned `error.TransportFailed` or sent an idempotent request again.
+
 ## Connections
 
 - The client connects with cleartext HTTP/2 and prior knowledge, or with TLS and ALPN `h2`. The server refuses a TLS client that negotiated another protocol.
@@ -72,6 +83,24 @@ Other cases:
 - Flow control applies in both directions. The server advertises a window of 1 MiB per stream and 4 MiB per connection.
 - The client keeps one connection per channel and opens a new one when the connection is gone.
 - The HPACK encoder never adds to the dynamic table, and it never adds the `authorization` metadata to an index.
+
+### Streams and resets
+
+- `http2.Connection.Stream.cancel` resets a stream with `CANCEL`. It wakes each task that waits on the stream, for example in `read`, `waitHeaders`, `waitEnd`, `sendData` or `waitCancelled`. The task then sees the reset.
+- A stream that gets a `cancel` before its headers go out gets no id, and `sendHeaders` gives `error.StreamReset`. Thus the peer never sees the stream.
+- `Stream.stopWaits` stops the waits on a stream without a reset. Each wait on the stream then gives `error.Canceled` when it must block. Use it, not `Future.cancel`, to stop a task that waits on a stream. In Zig 0.16.0, the condition of std can lose a cancel that comes together with a wake-up.
+- After a call, the server stops the task that watches the stream for a reset with `stopWaits`. Before version 0.4.0, a lost cancel kept the handler and its stream until the client reset the stream or closed the connection.
+- A call can stop for its deadline or for a cancel. Then the tunnel and typed channels reset the stream of the call before they wait for its task. `mcp_grpc.client.CallStream` holds the stream of a call that runs in its own task, and `CallStream.stop` resets it.
+- A peer can open a stream with a header list over the limit or with headers that are not valid. The connection frees such a stream after the reset. Such a stream does not count against the limit of concurrent streams. Before version 0.4.0, the connection refused each new stream after that number of such requests.
+
+### Header blocks
+
+- After a field over `max_field_size` or a header list over `max_header_list_size`, the HPACK decoder reads the complete block. It applies each change to the dynamic table, adds no more headers and gives the error at the end.
+- Thus the dynamic table stays the same as the table of the peer, and the next block of the connection decodes correctly<sup>[4](#ref-4)</sup>. The encoder of the SDK adds no entries, thus only another peer can cause this case.
+- A string length past the end of the block makes the block not valid, also when the string is over `max_field_size`. The connection then ends with `PROTOCOL_ERROR`.
+- A server connection ignores a header block on a peer stream that it reset<sup>[5](#ref-5)</sup>. An example is the trailers that a client sent before the reset arrived. The connection decodes the block to keep the HPACK table in sync.
+- The connection remembers the last `http2.Connection.remembered_resets` (64) streams that it reset: the streams that it refused and the streams that `Stream.close` ended with a reset.
+- A header block on another closed stream, or on a stream id that the client did not open, still ends the connection with `PROTOCOL_ERROR`.
 
 ## Limits
 
@@ -82,6 +111,7 @@ Other cases:
 | Header list | 8 KiB | `ENHANCE_YOUR_CALM` |
 | Header block across `CONTINUATION` frames | 32 KiB | Connection error `PROTOCOL_ERROR` |
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |
+| Peer streams with a reset that a server connection remembers | `http2.Connection.remembered_resets` (64) | A header block on an older stream is a connection error `PROTOCOL_ERROR`. |
 
 ## Steps: serve gRPC
 
@@ -168,7 +198,8 @@ client.connect(channel.transport());
 - The tests check HPACK with every example of RFC 7541 appendix C<sup>[4](#ref-4)</sup>.
 - HTTP/2 loopback tests cover flow control with bodies larger than the windows, interleaved streams, resets and settings<sup>[5](#ref-5)</sup>.
 - The MCP client runs over the channel against the SDK server. The tests cover discovery, tools with progress, mirrored metadata and multi round-trip requests. They also cover errors in the trailers, deadlines, a listen stream and TLS with ALPN `h2`.
-- A raw HTTP/2 client checks the unknown path, the wrong content type and missing metadata.
+- A raw HTTP/2 client checks the unknown path, the wrong content type and missing metadata. It also sends the request message after the response and the reset, and reads the response.
+- HTTP/2 connection tests cover a response before the end of the request, `stopWaits` and a cancel from another task. Other cases are a cancel before the stream has an id and refused streams. They also cover the HPACK table after a size error and header blocks after a reset.
 - Each typed message makes a round trip with each field, with unknown fields and with each prefix of its bytes. The MCP client runs all eight typed RPCs against the SDK server, with multi round-trip calls, errors, deadlines and the tunnel fallback.
 - The CI job `grpc-interop` calls the tunnel from a Node `http2` peer and from `curl` over HTTP/2. It also calls all eight typed RPCs from `@grpc/grpc-js` with the vendored proto files.
 

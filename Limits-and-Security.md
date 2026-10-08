@@ -1,10 +1,10 @@
 # Limits and Security
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 Most size, count and time limits of the SDK live in `mcp.Limits`, with a default and one documented overflow behavior. The gRPC transport, the TLS code and the authorization server have their own limits. A server gets its limits from `Server.Options.limits`. A client gets them from `Client.Options.limits`. This page lists them with the security defaults of the transports. See [Threat Model](Threat-Model) for the reasons.
 
-**Applies to:** zig-sdk 0.1.0. The rate limits, the Unix socket, WebSocket, the skills, the icons, the regular expressions, the typed gRPC messages and the authorization server: zig-sdk 0.2.0. The checks of the URI template limits: the same release. The HTTP time limits, the JSON depth limit, the filter size limit and `listen_ack_timeout`: zig-sdk 0.3.0.
+**Applies to:** zig-sdk 0.1.0. The rate limits, the Unix socket, WebSocket, the skills, the icons, the regular expressions, the typed gRPC messages and the authorization server: zig-sdk 0.2.0. The checks of the URI template limits: the same release. The HTTP time limits, the JSON depth limit, the filter size limit and `listen_ack_timeout`: zig-sdk 0.3.0. The limits of the HTTP client for each SSE event, the proxy and the remembered resets of HTTP/2: zig-sdk 0.4.0.
 
 ## Messages and requests
 
@@ -15,12 +15,12 @@ Most size, count and time limits of the SDK live in `mcp.Limits`, with a default
 | `max_listen_subscriptions` | 1024 | `-32603` |
 | `max_resource_subscription_uris` | 1024 | `-32603` |
 | `max_filter_bytes` | 64 KiB | `-32603`. The server counts the `notifications` filter of `subscriptions/listen` as compact JSON. |
-| `max_progress_rate_per_s` | 50 per second for each request | The server does not send the notification. The client does not give it to `on_progress`. |
-| `request_timeout` | 60 s | The timeout of a client request without `RequestOptions.timeout`. The client cancels the request with `error.Timeout`. A listen stream has no default timeout. |
+| `max_progress_rate_per_s` | 50 per second for each request | The server does not send the notification. The client does not give it to `on_progress`. The client applies the limit before it parses the notification, when the method has no escape sequence. |
+| `request_timeout` | 60 s | The timeout of a client request without `RequestOptions.timeout`. The client cancels the request with `error.Timeout`. A listen stream has no default timeout. The memory link (`memory.ClientLink`) does not obey it. |
 | `max_total_timeout` | 600 s | The upper limit of a request timeout without `RequestOptions.max_total_timeout`. The client cancels the request with `error.Timeout`. Progress does not extend a timeout. |
-| `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. At a shutdown, the HTTP server cancels a busy connection after this time. |
+| `shutdown_grace` | 2 s | The stdio client escalates from stdin close to `SIGTERM` to `SIGKILL`. It waits for the exit of the process in the same steps at `close`, before a restart and after the server ends its output. At a shutdown, the HTTP server cancels a busy connection after this time. |
 | `max_lost_stream_retries` | 3 | The client does not re-issue the lost request again. |
-| `listen_ack_timeout` | 10 s | The client cancels a listen stream without its acknowledgment and returns `error.Timeout`. Zero disables the limit. Before 0.3.0, the field was `http.listen_ack_timeout`. |
+| `listen_ack_timeout` | 10 s | The client cancels a listen stream without its acknowledgment and returns `error.Timeout`. Zero disables the limit. Before 0.3.0, the field was `http.listen_ack_timeout`. The memory link does not obey it. |
 | `request_state_ttl` | 600 s | The server rejects the sealed request state with `-32602`. |
 | `page_size` | 100 | The server divides lists into pages. |
 | `max_auto_pages` | 64 | The client stops an automatic list refresh, for example the `tools/list` refresh after `-32020`. |
@@ -46,7 +46,7 @@ The specification defines no error code for a rate limit, and it reserves the co
 
 | Limit | Default | On overflow |
 | --- | --- | --- |
-| `stdio.max_line_bytes` | 16 MiB | The server drops the line and logs a warning. |
+| `stdio.max_line_bytes` | 16 MiB | The server drops the line and logs a warning. On the client, the request with the top-level "id" of the line fails with `error.InvalidResponse`. The client then sends `notifications/cancelled` for the request. |
 | `stdio.read_buffer` | 64 KiB | For a longer line, the reader uses a buffer that grows. |
 
 ## Unix socket
@@ -87,6 +87,26 @@ The HTTP server binds `127.0.0.1` by default and validates `Origin` and `Host` a
 
 Zero disables `http.idle_timeout` or `http.head_timeout`. At a shutdown, the server closes a connection that waits for a request at once.
 
+The HTTP client transport and its SSE parser have their own limits:
+
+| Limit | Default | On overflow |
+| --- | --- | --- |
+| `HttpClient.Options.max_response_bytes` | 4 MiB | One `application/json` body or one SSE event. The transport logs a warning, and the request fails with `error.InvalidResponse`. The client does not send the request again. An SSE response has no limit of its total size. |
+| `sse.Parser.max_event_bytes` | 4 MiB | `feed` returns `error.EventTooLarge`. The bytes are the line that the parser reads, the data, the event type and the last event ID. The HTTP client transport sets the limit to `max_response_bytes`. |
+| `sse.Parser.max_id_bytes` | 256 bytes | The parser ignores the `id` field. |
+
+### Proxy
+
+The HTTP client transport and the OAuth client connect directly by default. They use a proxy only when the application gives an environment or a proxy URL in the option `proxy`. Through a proxy, they ask for a `CONNECT` tunnel to the server. The tunnel carries the TLS handshake and the requests. Thus for an `https` URL, the proxy sees only the host and the port of the server.
+
+- The user and the password of a proxy URL go to the proxy only in the `CONNECT` request. They are in a `proxy-authorization` header with the Basic scheme.
+- The log lines show only the host and the port of the proxy. For a proxy URL that the client cannot use, the warning names the source of the URL, but not its value.
+- A proxy from the environment never gets a loopback host. The client does not resolve names for this check or for the `no_proxy` match.
+- For an `http` URL, the client ignores `http_proxy` and `HTTP_PROXY` when `REQUEST_METHOD` has a value. The `Proxy` header of a request to a web server can set these variables.
+- The SDK has no TLS to the proxy and no `socks5` proxy. Another proxy URL gives `error.InvalidProxy`.
+
+See [Transport Streamable HTTP](Transport-Streamable-HTTP#proxy) and [Authorization](Authorization#private-cas-and-proxies).
+
 ## gRPC
 
 | Limit | Default | On overflow |
@@ -100,6 +120,9 @@ Zero disables `http.idle_timeout` or `http.head_timeout`. At a shutdown, the ser
 | Window per connection | 4 MiB | The peer waits. |
 | Typed message nesting | `typed_limits.max_depth` (64) | `INVALID_ARGUMENT` |
 | Typed message elements | `typed_limits.max_elements` (262144) | `INVALID_ARGUMENT` |
+| Peer streams with a reset that a server connection remembers | `http2.Connection.remembered_resets` (64) | A header block on an older reset stream is a connection error `PROTOCOL_ERROR`. |
+
+A stream that the connection refuses for its headers does not count against the concurrent streams after the reset. After a complete response, the server resets a stream with `NO_ERROR` when the request did not end. The client then keeps the response. After a size error, the HPACK decoder reads the rest of the header block to keep the dynamic table in sync. See [Transport gRPC](Transport-gRPC#streams-and-resets).
 
 ## JSON Schema
 
@@ -182,6 +205,10 @@ The icon fetcher also uses `http.max_redirect_hops`. See the icons section of th
 - The OAuth client sends pre-registered credentials only to the authorization server of their issuer.
 - The client verifies server certificates against a trust policy. The policy `no_verification` exists for tests only.
 - The HTTP client, the WebSocket client and the authorization clients refuse a request head with CR, LF or another control character. They also refuse such a URL, and an access token that is not a `token68` value. A value from a peer thus cannot add a header.
+- The HTTP client and the OAuth client connect directly unless the application gives a proxy. The credentials of a proxy URL go only to the proxy, and the log lines show only its host and port.
+- With `ca_bundle`, the OAuth client trusts only the CA certificates of the bundle, also on Windows.
+- The client router logs a dropped frame with only the reason, the request id and the error code of an error response. The HTTP client writes no control character of a header of the server to the log.
+- A key of `RequestOptions.meta` cannot replace a `_meta` key that the SDK owns. Such a key gives `error.InvalidMeta`, and the client sends nothing.
 - The HPACK encoder never indexes the `authorization` metadata.
 - The client accepts icons only from `https` URLs on the origin of the server and from `data:` URIs. It fetches them without cookies and without an `Authorization` header. GIF, WebP and SVG are off by default.
 - The JSON Schema regular expressions run in linear time. A pattern cannot make the validator run for an exponential time.

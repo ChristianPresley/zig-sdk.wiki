@@ -1,6 +1,6 @@
 # Concepts
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page explains the protocol model of MCP revision 2026-07-28 and the words this wiki uses for it. The revision made the protocol stateless<sup>[1](#ref-1)</sup>. Each request carries everything the server needs.
 
@@ -39,7 +39,7 @@ A client opens one long-lived `subscriptions/listen` request and tells which eve
 
 A client cancels a request with `notifications/cancelled` on stdio, on a Unix socket and on WebSocket<sup>[9](#ref-9)</sup>. On HTTP, the client closes the connection, and on gRPC, it resets the stream. After a cancellation by the client, the server sends nothing more for the request. The reason text of a cancellation has no effect on the behavior. The SDK logs the id and the reason of each `notifications/cancelled` that it receives. The log has the debug level and the log scope `mcp_cancel`.
 
-The SDK client gives each request a timeout. The default is `limits.request_timeout` (60 s), and the upper limit is `limits.max_total_timeout` (600 s). Progress notifications do not extend the timeout. A listen stream has no default timeout. At the end of the timeout, the client cancels the request.
+The SDK client gives each request a timeout. The default is `limits.request_timeout` (60 s), and the upper limit is `limits.max_total_timeout` (600 s). Progress notifications do not extend the timeout. A listen stream has no default timeout. At the end of the timeout, the client cancels the request. The memory link (`memory.ClientLink`) does not obey these time limits.
 
 The server and the client limit the progress notifications of one request to `limits.max_progress_rate_per_s` (50) per second<sup>[10](#ref-10)</sup>. The server does not send the progress notifications over this rate, and the client does not give them to the application.
 

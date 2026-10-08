@@ -1,10 +1,71 @@
 # Release Notes
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.3.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page tells you what each release of zig-sdk contains. The source is the file `CHANGELOG.md` of the repository<sup>[1](#ref-1)</sup>. Each GitHub release has the same section of the changelog<sup>[2](#ref-2)</sup>. The [Versioning](Versioning) page tells you how the version numbers change.
 
-**Applies to:** zig-sdk 0.1.0, 0.2.0 and 0.3.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0 and 0.4.0.
+
+## 0.4.0 (2026-10-07)
+
+A minor release with new options for the clients and fixes for the transports. It adds options for one request, HTTP proxies and a CA bundle for the OAuth client. It also corrects the failure paths of the client transports and the HTTP/2 connection of the gRPC transport. Four changes break the public API. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The file `CHANGELOG.md` has the full list, and the tag is [`v0.4.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.4.0).
+
+### Client
+
+- `RequestOptions.log_level` sets the log level of one request. It replaces `Options.log_level` of the client for that request.
+- `RequestOptions.meta` adds `_meta` entries to one request, for example `traceparent`. A key that `meta.validateKey` refuses, or a key that the SDK owns, gives the new `error.InvalidMeta`. Then the client sends nothing. `meta.isSdkOwnedRequestKey` tells which keys the SDK owns.
+- The client parses each notification into scratch memory and resets that memory after the frame. Thus a long `subscriptions/listen` stream does not make the request arena larger.
+- `RequestOptions.inline_notifications` calls the notification callbacks of a request on the reader task of the transport. A notification then gets to its callback before the response of another request that the server wrote after it. The stdio, Unix socket and WebSocket transports obey the option.
+- `Diagnostics.http_status` gives the HTTP status of the last response, also when the request failed. Thus a caller can tell a wrong path from a response that is not valid.
+
+See [Client Guide](Client-Guide).
+
+### Transports
+
+- The stdio, Unix socket and WebSocket clients make a request fail with `error.InvalidResponse` when the router cannot read its response. Before, the request waited until its timeout. The router logs a warning in the scope `mcp_router` for each frame that it drops.
+- The stdio client takes `on_notification` and `userdata` as spawn options. `stdio.Client.exitStatus` gives the exit status of the last server process that ended.
+- When the stdio server process ends its output and no restart is left, the client closes the input of the process and reaps it. A process that does not exit gets a termination signal after `limits.shutdown_grace`, also at a restart.
+- The HTTP client transport applies `max_response_bytes` to each SSE event, and not to the whole stream. Thus many progress notifications do not stop a long tool call. The SSE parser limits an event to `max_event_bytes` (4 MiB) and ignores an event ID over `max_id_bytes` (256).
+- The memory link (`memory.ClientLink`) gives the frames of one request to the sink one at a time. Its doc comments tell its limits.
+
+See [Transports](Transports).
+
+### Server
+
+- The server sends the acknowledgment of a `subscriptions/listen` stream before the first event of the stream, on all transports. Before, an event could get to the client before the acknowledgment. See [Server Guide](Server-Guide#subscriptions).
+
+### Authorization and proxies
+
+- `OAuthClient.Options.ca_bundle` sets the CA certificates that the OAuth client trusts for its `https` requests. A private CA then works without a change to the CA store of the system.
+- `OAuthClient` reads the stored token record again before a refresh and after the server refuses a refresh. Thus two clients with one storage can use one grant with refresh token rotation.
+- When the stored record has another client ID than the registration of `OAuthClient`, the client takes the registration of the record with its tokens. When these tokens are for another DPoP key, the client keeps its own registration and tokens.
+- `HttpClient.Options.proxy` and `OAuthClient.Options.proxy` send the connections through an HTTP proxy with a `CONNECT` tunnel. The new module `transport.proxy` reads the proxy variables from the environment that the application gives. By default, the clients connect directly, as before.
+
+See [Authorization](Authorization) and [Client Guide](Client-Guide#http-proxies).
+
+### gRPC and HTTP/2
+
+- The gRPC clients keep a response that the server sends before it reads the request message, for example an authorization challenge. Before, the client could lose that response.
+- After a complete response, the gRPC server resets a stream with the code `NO_ERROR` when the request did not end. Before, it sent `CANCEL`.
+- `http2.Connection.Stream.stopWaits` stops the waits on a stream without a reset, because Zig 0.16.0 can lose a cancel. The gRPC server uses it to stop the task that watches a stream for a reset. The channels reset the stream of a call with `client.CallStream`.
+- `Stream.cancel` wakes each task that waits on the stream.
+- The connection frees a peer stream that it refuses for its headers. The HPACK decoder reads the whole header block after a size error, thus the dynamic tables of the two peers stay the same.
+- A server connection ignores a header block on a peer stream that it reset, for the last 64 such streams (`remembered_resets`). Before, such a block ended the connection.
+- The reset for an oversized header block cannot stop the connection. Before, the read task held the connection lock while it waited for the write lock.
+- A stream that gets a cancel before its headers go out gets no id and sends no headers. Before, the server kept such a stream open until the connection ended.
+
+See [Transport gRPC](Transport-gRPC).
+
+### Tests
+
+- `util.loopback.connect` and `util.loopback.listen` make at most five tries when an error can go away. On Windows, Zig 0.16.0 gives some of these errors as `error.Unexpected`. The tests of the SDK use the functions for their own sockets.
+
+### Changes that break the API
+
+- The `method` and `params` arguments of `RequestOptions.on_notification` and `Hooks.on_notification` are valid only during the call. A callback that keeps a part of them must copy it.
+- The fields `on_notification` and `userdata` of `stdio.Client` are gone. Use the spawn options with the same names.
+- Over the memory link, the callback of the acknowledgment of a listen stream runs while the server holds the lock of the stream. The callback must not publish an event of the same server.
+- `sse.Parser.feed` returns `sse.Parser.FeedError` with the new error `error.EventTooLarge`.
 
 ## 0.3.0 (2026-09-30)
 

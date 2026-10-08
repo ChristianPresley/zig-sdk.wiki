@@ -1,10 +1,10 @@
 # zig-sdk
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and five transports: stdio, Streamable HTTP, gRPC, Unix socket and WebSocket. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The rows that name version 0.2.0 apply to zig-sdk 0.2.0 and later.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. A row that names a version applies to that version of zig-sdk and later.
 
 ## What the SDK gives you
 
@@ -22,6 +22,8 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 | AEGIS cipher suites, record padding, RSA-PSS keys, certificate_authorities, name constraints and revocation | Version 0.2.0. See [TLS and Certificates](TLS-and-Certificates). |
 | TLS 1.3 client | Done. See [TLS and Certificates](TLS-and-Certificates). |
 | Client with in-memory, stdio and Streamable HTTP transports | Done. |
+| The log level and more `_meta` entries for one request, and notifications in the order of arrival | Version 0.4.0. See [Client Guide](Client-Guide#request-metadata). |
+| HTTP proxies for the HTTP client and the OAuth client | Version 0.4.0. See [Client Guide](Client-Guide#http-proxies). |
 | OAuth 2.1 authorization client | Done. Passes every scored `auth/*` scenario of the official suite. |
 | Authorization helpers for resource servers | Done. Bearer checks, metadata and JWT verification. |
 | OAuth 2.1 authorization server | Version 0.2.0. See [Authorization Server](Authorization-Server). |

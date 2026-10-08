@@ -1,10 +1,10 @@
 # Transport WebSocket
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 The WebSocket binding carries MCP on connections of RFC 6455<sup>[1](#ref-1)</sup>. It is a custom transport under the custom transport rules of the specification<sup>[2](#ref-2)</sup>. It keeps the JSON-RPC message format, the message patterns and the metadata model of each request. This page is the normative description of the binding. The binding is in the module `mcp.transport.websocket` and has no dependency.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.2.0. The notifications of the client, inline notifications, the frames that the client cannot read and the status of a refused upgrade: zig-sdk 0.4.0.
 
 ## The connection
 
@@ -13,7 +13,7 @@ The WebSocket binding carries MCP on connections of RFC 6455<sup>[1](#ref-1)</su
 - The server negotiates no extension. Thus the reserved bits of each frame must be zero.
 - The server checks `Origin` and `Host` as the HTTP server does. By default it accepts loopback origins and loopback hosts only. A foreign origin or host gets status 403.
 - A request without `Upgrade: websocket` gets status 426. A version other than 13 also gets status 426, with `Sec-WebSocket-Version: 13`.
-- A response other than 101 ends the connection.
+- A response other than 101 ends the connection. The SDK client gives the status of a refused upgrade in `Client.Diagnostics.http_status`, and the request fails with `error.InvalidResponse`.
 
 ## Messages
 
@@ -107,12 +107,24 @@ client.connect(ws.transport());
 
 The client connects again when the connection is gone. `close()` sends the code 1000 and waits for the server to close the connection. `client_cli ws <url> -- list` lists the tools of a server. The example `websocket_server` listens on `ws://127.0.0.1:3001/mcp`. Run it with `zig build run-websocket_server`.
 
+## Notifications of the client
+
+The reader task of the client routes the messages of the connection as the stdio client does. See [Routed notifications](Transport-stdio#routed-notifications).
+
+- The reader task routes a notification only by its progress token or its subscription id, to the request in flight with that id. It drops a notification whose progress token or subscription id names no request in flight.
+- The option `on_notification` of `Client.init` receives each notification without a progress token and without a subscription id. A log message of the server is such a notification, also during a request. Thus the `on_log` callback of a request gets no log messages on this transport.
+- The function runs on the reader task. It must not block: while it runs, the reader task routes no message, and `close` does not return. The arguments `method` and `params` are valid only during the call.
+- The client obeys `RequestOptions.inline_notifications`. The reader task then calls the callbacks of the request at once, before it routes the next message.
+
+A message that is not a JSON-RPC message makes the request with its top-level "id" fail with `error.InvalidResponse`. The client then sends `notifications/cancelled` for the request, because the server can still run it. A message over `limits.websocket.max_message_bytes` or a message that is not valid UTF-8 does not get to the router of the client. The client closes the connection with the code 1009 or 1007, and the requests fail with `error.Closed`.
+
 ## Tests
 
 - The tests check the accept key of RFC 6455 section 1.3 and each framing example of section 5.7.
 - Raw peers check each protocol violation and its close code, the ping and the pong, fragments and the close echo.
 - The MCP client runs over the WebSocket client against the SDK server. The tests cover tools with progress, resources, prompts, multi round-trip requests, listen streams, cancellation and concurrent requests.
 - Other tests cover `wss` with the test certificates, bearer and DPoP tokens at the upgrade, token expiry, the Origin check and each limit.
+- A test checks that the client calls the progress callback of an inline request on the reader task.
 - The CI job `websocket-interop` runs the global WebSocket client of Node against the everything server with `--ws-port`.
 
 ## References

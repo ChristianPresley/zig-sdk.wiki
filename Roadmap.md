@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
-This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates.
+This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates. The section [Items of release 0.4.0](#items-of-release-040) lists the work after the milestones.
 
-**Applies to:** zig-sdk 0.1.0 and 0.2.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0 and 0.4.0.
 
 ## Milestones
 
@@ -67,6 +67,28 @@ Milestone M12 has the items that the plan of the project calls "later", and the 
 | Rate limits per principal for tools and logging | Done in [pull request 11](https://github.com/ChristianPresley/zig-sdk/pull/11). The limits are off by default. | [Limits and Security](Limits-and-Security#rate-limits) |
 | An authorization server | Done in [pull request 15](https://github.com/ChristianPresley/zig-sdk/pull/15). The conformance scenarios `authorization-server-metadata-endpoint` and `authorization-code-grant` pass. | [Authorization Server](Authorization-Server) |
 | Token storage in the keychain of the host | Done in [pull request 16](https://github.com/ChristianPresley/zig-sdk/pull/16). The OAuth client also refreshes its tokens. The keychain is the Credential Manager on Windows, Keychain Services on macOS and the Secret Service on Linux. | [Authorization](Authorization#store-tokens) |
+
+## Items of release 0.4.0
+
+Most items of pull requests 23 to 25 come from the plan of the `vscode` bridge of [zig-bridge-sdk](https://github.com/ChristianPresley/zig-bridge-sdk), which uses `mcp.Client` for a 2025-11-25 client. Pull requests 27 to 30 add fixes for the HTTP/2 connection of the gRPC transport and for the tests.
+
+| Item | State | Page |
+| --- | --- | --- |
+| The log level and more `_meta` entries for one request (`RequestOptions.log_level` and `RequestOptions.meta`) | Done in [pull request 23](https://github.com/ChristianPresley/zig-sdk/pull/23) | [Client Guide](Client-Guide#request-metadata) |
+| The parameters of a notification in scratch memory for one frame | Done in [pull request 23](https://github.com/ChristianPresley/zig-sdk/pull/23). A long listen stream does not make the request arena larger. The parameters are valid only during the callback. | [Client Guide](Client-Guide#notifications) |
+| Notifications in the order of arrival (`RequestOptions.inline_notifications`) | Done in [pull request 23](https://github.com/ChristianPresley/zig-sdk/pull/23), for the stdio, Unix socket and WebSocket transports | [Client Guide](Client-Guide#notifications) |
+| The notification callback of the stdio client as a spawn option | Done in [pull request 23](https://github.com/ChristianPresley/zig-sdk/pull/23) | [Transport stdio](Transport-stdio#routed-notifications) |
+| The acknowledgment of a listen stream before the first event | Done in [pull request 24](https://github.com/ChristianPresley/zig-sdk/pull/24), on all transports | [Server Guide](Server-Guide#subscriptions) |
+| A size limit for each SSE event, and not for the whole stream | Done in [pull request 24](https://github.com/ChristianPresley/zig-sdk/pull/24) | [Transport Streamable HTTP](Transport-Streamable-HTTP#responses-that-the-client-cannot-use) |
+| Failure reports: a frame that the router cannot read, the HTTP status of a response and the exit status of a stdio server | Done in [pull request 24](https://github.com/ChristianPresley/zig-sdk/pull/24). `Diagnostics.http_status` and `stdio.Client.exitStatus` give the status. | [Client Guide](Client-Guide#errors-and-diagnostics) |
+| A CA bundle for the OAuth client, and the reload of the stored token record | Done in [pull request 25](https://github.com/ChristianPresley/zig-sdk/pull/25) | [Authorization](Authorization#private-cas-and-proxies) |
+| HTTP proxies for the HTTP client transport and the OAuth client | Done in [pull request 25](https://github.com/ChristianPresley/zig-sdk/pull/25). The module `transport.proxy` reads the proxy from the environment that the application gives. | [Client Guide](Client-Guide#http-proxies) |
+| The response that a gRPC server sends before it reads the request | Done in [pull request 25](https://github.com/ChristianPresley/zig-sdk/pull/25) | [Transport gRPC](Transport-gRPC#early-responses) |
+| HTTP/2 stream waits that a lost cancel cannot block, the lock order of a reset, and no headers after a cancel | Done in [pull request 27](https://github.com/ChristianPresley/zig-sdk/pull/27) | [Transport gRPC](Transport-gRPC#streams-and-resets) |
+| Refused peer streams that the connection frees, and the HPACK table after a size error | Done in [pull request 28](https://github.com/ChristianPresley/zig-sdk/pull/28) | [Transport gRPC](Transport-gRPC#streams-and-resets) |
+| Loopback connect and listen with more tries, for the tests on Windows (`util.loopback`) | Done in [pull request 29](https://github.com/ChristianPresley/zig-sdk/pull/29) | [Release Notes](Release-Notes) |
+| A header block on a peer stream that the connection reset | Done in [pull request 30](https://github.com/ChristianPresley/zig-sdk/pull/30). The connection ignores the block for the last 64 streams that it reset. | [Transport gRPC](Transport-gRPC#header-blocks) |
+| Release 0.4.0 | Done. [Pull request 26](https://github.com/ChristianPresley/zig-sdk/pull/26) has the release commit. [Pull request 31](https://github.com/ChristianPresley/zig-sdk/pull/31) moves the items of pull requests 27 to 30 into the release. The tag [`v0.4.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.4.0) is on commit `8334b15`. | [Release Notes](Release-Notes) |
 
 ## Known limits
 

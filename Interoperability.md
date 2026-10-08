@@ -1,10 +1,10 @@
 # Interoperability
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is the official conformance suite, a tool that the GitHub runners already have, or `@grpc/grpc-js` with `@grpc/proto-loader`. The CI job installs these two packages from npm at pinned versions. The repository has no third-party code, except the licensed test fixtures in `test/fixtures/`.
 
-**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to zig-sdk 0.2.0. The tests of AEGIS, record padding, the CA names, RSA-PSS keys, OCSP staples and the HelloRetryRequest cookie apply to the same release. The unscored scenarios in CI, the authorization server scenarios, the typed gRPC binding and WebSocket apply to the same release.
+**Applies to:** zig-sdk 0.1.0. The RSA and X25519MLKEM768 tests and the results of the authorization extensions apply to zig-sdk 0.2.0. The tests of AEGIS, record padding, the CA names, RSA-PSS keys, OCSP staples and the HelloRetryRequest cookie apply to the same release. The unscored scenarios in CI, the authorization server scenarios, the typed gRPC binding and WebSocket apply to the same release. The scripted HTTP/2 peer with a dynamic HPACK table applies to zig-sdk 0.4.0.
 
 ## Protocol
 
@@ -41,7 +41,7 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 
 ## Known gaps
 
-- No test against a gRPC implementation with a dynamic HPACK table on the peer side. The SDK decoder supports it. The encoder never uses it.
+- No test against a gRPC implementation with a dynamic HPACK table on the peer side. The SDK decoder supports it. The encoder never uses it. The HTTP/2 tests of the SDK use a scripted peer that adds entries to its table, also after a size error of the decoder.
 - The hybrid key exchange has interop tests with OpenSSL only when OpenSSL 3.5 or later is installed. Older runners skip them. The test with the Zig standard library client always runs.
 - The official suite has no scenarios for the Skills and Apps extensions. The unit tests use the examples of the specifications.
 - The Unix socket transport has no foreign peer in the tests. The tests use the SDK client and the SDK server.

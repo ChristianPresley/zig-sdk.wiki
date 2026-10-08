@@ -1,10 +1,10 @@
 # Server Guide
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page describes the server library: `mcp.Server`, the request context, the handlers and the options. The server obeys the server part of the specification<sup>[1](#ref-1)</sup>.
 
-**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The Skills and Apps extensions, the authorization extensions and the rate limits: zig-sdk 0.2.0. The regular expressions, the nested header annotations, the checks of input requests and the principal binding: the same release. The rate of progress notifications: the same release.
+**Applies to:** MCP 2026-07-28, Zig 0.16.0, zig-sdk 0.1.0. The Skills and Apps extensions, the authorization extensions and the rate limits: zig-sdk 0.2.0. The regular expressions, the nested header annotations, the checks of input requests and the principal binding: the same release. The rate of progress notifications: the same release. The order of the listen acknowledgment and the lock of a listen stream on the memory link: zig-sdk 0.4.0.
 
 ## Create a server
 
@@ -111,6 +111,10 @@ The server binds sealed `requestState` to the principal of the request: the issu
 
 The server answers `subscriptions/listen` with an acknowledgment first, then with events. It obeys the subset of the filter that the declared capabilities cover. `setToolEnabled` and `setPromptEnabled` publish list-changed events. `notifyToolsListChanged`, `notifyPromptsListChanged`, `notifyResourcesListChanged` and `notifyResourceUpdated` publish an event directly. When the server stops, every stream ends with a result. On stdio, on a Unix socket and on WebSocket, a cancellation notification follows the result.
 
+The acknowledgment is the first message of the stream on all transports<sup>[10](#ref-10)</sup>. The server locks the stream before the new subscription becomes visible, and unlocks it after the acknowledgment. An event that the server publishes in that time waits, and then goes out after the acknowledgment. When the acknowledgment does not go out, the stream gets no events and the listen request ends. In version 0.3.0, an event could get to the client before the acknowledgment.
+
+Over the memory link (`memory.ClientLink`), the callbacks of a listen stream run while the server holds the lock of the stream. This applies to the acknowledgment and to each event. Thus such a callback must not publish an event of the same server, for example with `setToolEnabled` or `notifyToolsListChanged`. It also must not wait for a task that publishes an event or ends a listen stream of the same server. The lock is not reentrant, thus a callback that publishes waits without end.
+
 ## Rate limits
 
 Set the limits in `options.limits.rate_limits`. All limits are off by default.
@@ -170,3 +174,4 @@ The server advertises each enabled extension under `capabilities.extensions` in 
 7. <a name="ref-7"></a> [MCP-CHANGELOG-2026-07-28](Bibliography#mcp-changelog-2026-07-28): Key changes of revision 2026-07-28.
 8. <a name="ref-8"></a> [MCP-ELICITATION-2026-07-28](Bibliography#mcp-elicitation-2026-07-28): Elicitation, the URL mode.
 9. <a name="ref-9"></a> [MCP-SAMPLING-2026-07-28](Bibliography#mcp-sampling-2026-07-28): Sampling, the rules for tool uses and tool results.
+10. <a name="ref-10"></a> [MCP-SUBSCRIPTIONS-2026-07-28](Bibliography#mcp-subscriptions-2026-07-28): Subscriptions, the acknowledgment as the first message of the stream.

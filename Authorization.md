@@ -1,10 +1,10 @@
 # Authorization
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 MCP authorization is OAuth 2.1<sup>[1](#ref-1)</sup> with protected resource metadata<sup>[2](#ref-2)</sup> and authorization server metadata<sup>[3](#ref-3)</sup>. The SDK has both sides. The HTTP client transport answers `401` and `403` challenges with the OAuth client or with a provider of an authorization extension. The HTTP server checks bearer tokens with the resource server helpers. The SDK also has an authorization server, see [Authorization Server](Authorization-Server).
 
-**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `application_type`, `lastFailure`, `token_type`, the scope hierarchies and the principal binding: the same release. DPoP, workload identity federation and the `auth` option of the WebSocket server: the same release. Refresh tokens and the token storage: the same release.
+**Applies to:** MCP 2026-07-28, zig-sdk 0.1.0. The authorization extensions, ES384, EdDSA and the JWT signing keys: zig-sdk 0.2.0. The issuer binding of pre-registered credentials, the URL checks, `application_type`, `lastFailure`, `token_type`, the scope hierarchies and the principal binding: the same release. DPoP, workload identity federation and the `auth` option of the WebSocket server: the same release. Refresh tokens and the token storage: the same release. `ca_bundle`, `proxy` and the storage that more clients share: zig-sdk 0.4.0.
 
 ## Use the client
 
@@ -62,6 +62,36 @@ The transport option `auth_provider` takes a `mcp.auth.Provider`. It has priorit
 
 The client stops after three challenges for one request. The client sends tokens in the `Authorization` header only: with the `Bearer` scheme<sup>[10](#ref-10)</sup>, or with the `DPoP` scheme for a DPoP-bound token.
 
+## Private CAs and proxies
+
+`OAuthClient.Options.ca_bundle` sets the CA certificates that the OAuth client trusts for its `https` requests. These are the metadata, registration and token requests, and the authorization request of `headless_redirect`. Null uses the CA store of the system, as before version 0.4.0. Thus a private CA or the CA of a test server works without a change to the CA store of the system. The bundle must stay valid and unchanged until `deinit`.
+
+`OAuthClient.Options.proxy` sets the HTTP proxy of the same requests. It takes the values of `HttpClient.Options.proxy`, see [Transport Streamable HTTP](Transport-Streamable-HTTP#proxy). The default reads no environment, thus the client connects directly. Give the same values to the HTTP client transport, so that both use one trust and one proxy.
+
+```zig
+var oauth: mcp.auth.OAuthClient = .init(io, gpa, .{
+    .registration = .dynamic,
+    .authorize = .{ .callback = .{ .open = openInBrowser } },
+    .ca_bundle = &bundle,
+    .proxy = .{ .environment = init.environ_map },
+});
+defer oauth.deinit();
+const http = try mcp.transport.HttpClient.init(io, gpa, .{
+    .url = url,
+    .auth = &oauth,
+    .tls = .{ .trust = .{ .bundle = &bundle } },
+    .proxy = .{ .environment = init.environ_map },
+});
+```
+
+With a bundle, each request goes on a new connection of `http1.Connection`. There, the TLS client of the SDK checks the certificates against the bundle only, at the time of the request. Thus these servers must offer TLS 1.3. The client then never uses the CA store of the system, also on Windows. For the CA store of the system and a private CA together, load the store with `std.crypto.Certificate.Bundle.rescan` and add the private CA to it.
+
+Through a proxy, the client asks for a `CONNECT` tunnel to the server, also for an `http` URL. The TLS client speaks to the server through the tunnel, with the same trust as a direct request. With `ca_bundle`, that is the TLS client of the SDK. Without it, the TLS client of std uses the CA store of the system. The client does not use the proxy fields of `std.http.Client`. In Zig 0.16.0, that client sends an `https` request through a `CONNECT` tunnel without TLS.
+
+When the proxy refuses the tunnel, `auth.common.Fetcher.fetch` returns `error.ProxyRefused`. The OAuth client then fails as for a server that it cannot reach. The log scope `mcp_proxy` has a warning with the proxy, the target and the status. The user and the password of a proxy URL go only to the proxy. The log lines show only the host and the port of the proxy.
+
+`ClientCredentials`, `EnterpriseClient` and `WorkloadIdentity` have no options for the trust and the proxy in this release. Each of them has the field `fetcher`, an `auth.common.Fetcher` with the fields `ca_bundle` and `proxy`. These fields have the same rules. Set them after `init` and before the first request.
+
 ## Refresh tokens
 
 The client keeps the refresh token and the expiry of each token response. A refresh token gives new access tokens without the browser.
@@ -72,6 +102,7 @@ The client keeps the refresh token and the expiry of each token response. A refr
 - The client authenticates as for the code exchange. With `dpop`, the request has a DPoP proof, because the refresh token of a public client works only with its key.
 - A new refresh token in the response replaces the old one. Without one, the client keeps the old refresh token.
 - When the server refuses the refresh token with `invalid_grant`, `unauthorized_client`, `unsupported_grant_type` or `invalid_scope`, the client discards the tokens and runs the authorization code flow. When the server refuses the client with `invalid_client`, the client also discards the registration.
+- With a storage, the client reads the stored record again before a refresh and after a refusal. Another client with the same storage can have new tokens. See [Share one storage](#share-one-storage).
 
 `lastFailure` gives the step `refresh` for a refused refresh request. The authorization server decides if it issues refresh tokens. The client asks for `offline_access` when the server lists it.
 
@@ -102,15 +133,30 @@ What the client does with a storage:
 2. A stored token that expires soon gets a refresh. The user sees no browser.
 3. It saves the record after each registration, token response and refresh.
 4. It deletes the record when the protected resource names another authorization server.
-5. It deletes the record when the token endpoint refuses the client with `invalid_client`.
-6. It removes the tokens from the record when the server refuses the refresh token.
+5. When the token endpoint refuses the client with `invalid_client`, it deletes the record. At a refresh, it deletes the record only when no other client changed it.
+6. When the server refuses the refresh token, it removes the tokens from a record that no other client changed.
 7. It skips stored tokens of another DPoP key, because such a token does not work with the new key.
+8. Before a refresh and at a challenge that is not a step-up, it reads the record again. See [Share one storage](#share-one-storage).
 
 | Storage | Where | Protection |
 | --- | --- | --- |
 | `MemoryTokenStorage` | The memory of the process | The records go away with the process. |
 | `FileTokenStorage` | One file for each record in a private directory | AES-256-GCM with a key of the application and a random nonce for each write. The file name is an HMAC of the key, so it does not tell the issuer. The mode is `0600` in a `0700` directory on POSIX systems. Windows gives the user an owner-only access control list. |
 | `KeychainTokenStorage` | The keychain of the host | The keychain encrypts the data for the user. |
+
+### Share one storage
+
+More clients can share one storage, for example in two windows of an application or in two processes. With refresh token rotation<sup>[1](#ref-1)</sup>, a refresh of one client makes the refresh token of the other client invalid. Thus each client reads the stored record again at these times:
+
+- Before a refresh. When another client changed the record, the client takes its registration and tokens. It sends no refresh when the new access token does not expire soon.
+- After the server refuses the refresh token or the client. When another client changed the record, the client takes the new tokens. When the new access token expires soon, the client sends one more refresh with the new refresh token.
+- At a challenge that is not a step-up. When another client got new tokens, the client tries them before a refresh or the browser.
+
+After a refused refresh, the client does not write over a record that another client changed. Thus it removes the refused tokens from the record, or deletes the record, only when the record did not change. Before version 0.4.0, the client sent its old refresh token, and the server refused it after a rotation. The client then wrote a record without tokens over the newer record, and sent the user to the browser again.
+
+Without pre-registered credentials, a stored record can have another client ID than the registration of the client. Then the client takes the registration of the record with its tokens. The server issued these tokens to the client ID of the record. When the tokens are for another DPoP key, the client cannot use them. It then keeps its own registration and tokens, and refreshes with its own refresh token.
+
+The storage has no lock between processes. Thus the server can refuse one of two refreshes at the same time. When the other client did not save its new tokens yet, the refused client runs the authorization code flow.
 
 ### File storage
 
