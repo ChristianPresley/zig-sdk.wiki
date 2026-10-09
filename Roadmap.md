@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-09 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.1 -->
 
-This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates. The sections [Items of release 0.4.0](#items-of-release-040) and [Items of release 0.5.0](#items-of-release-050) list the work after the milestones.
+This page lists the milestones of the SDK and their state. The plan follows the approved implementation plan of the project. The plan gives no dates. The sections [Items of release 0.4.0](#items-of-release-040), [Items of release 0.5.0](#items-of-release-050) and [Items of release 0.5.1](#items-of-release-051) list the work after the milestones.
 
-**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0.
+**Applies to:** zig-sdk 0.1.0, 0.2.0, 0.3.0, 0.4.0, 0.5.0 and 0.5.1.
 
 ## Milestones
 
@@ -101,6 +101,17 @@ Pull requests 32 to 34 add time limits for the keychain storage on Linux and fix
 | The close of the peer on a Unix socket of Windows, also when the driver loses it | Done in [pull request 34](https://github.com/ChristianPresley/zig-sdk/pull/34). Each read first waits in a poll of the socket. | [Transport Unix Socket](Transport-Unix-Socket#platforms) |
 | The fake D-Bus server of the keychain tests on Windows | Done in [pull request 32](https://github.com/ChristianPresley/zig-sdk/pull/32) | [Release Notes](Release-Notes) |
 | Release 0.5.0 | Done. [Pull request 35](https://github.com/ChristianPresley/zig-sdk/pull/35) has the release commit. The tag [`v0.5.0`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.0) is on commit `38c8143`. | [Release Notes](Release-Notes) |
+
+## Items of release 0.5.1
+
+Pull requests 36 and 37 fix the stop of the servers after a cancel, and the connect of the wake connection on POSIX systems.
+
+| Item | State | Page |
+| --- | --- | --- |
+| A cancel of `serve` sets the stop flag of `shutdown` on the HTTP, gRPC and Unix socket servers | Done in [pull request 37](https://github.com/ChristianPresley/zig-sdk/pull/37) | [Release Notes](Release-Notes) |
+| The accept loops stop before the wake connection on Windows | Done in [pull request 37](https://github.com/ChristianPresley/zig-sdk/pull/37) | [Release Notes](Release-Notes) |
+| The wake connect of `util.wake.wakeIp` does not block on POSIX systems | Done in [pull request 36](https://github.com/ChristianPresley/zig-sdk/pull/36) | [Release Notes](Release-Notes) |
+| Release 0.5.1 | Done. [Pull request 38](https://github.com/ChristianPresley/zig-sdk/pull/38) has the release commit `52fc1b8`. The tag [`v0.5.1`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.1) is on that commit. | [Release Notes](Release-Notes) |
 
 ## Known limits
 
