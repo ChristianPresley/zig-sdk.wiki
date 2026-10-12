@@ -1,6 +1,6 @@
 # FAQ
 
-<!-- ste: descriptive | reviewed: 2026-09-30 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.2.0 -->
 
 Short answers to the questions that come up first.
 
@@ -9,6 +9,10 @@ Short answers to the questions that come up first.
 ## Which MCP revision does the SDK speak?
 
 Only 2026-07-28. Older revisions had an `initialize` handshake and sessions. This revision is stateless. A client of an older revision gets `-32601` for `initialize` with a message that names 2026-07-28. See [Versioning](Versioning).
+
+## Can VS Code use my server?
+
+Not directly. The MCP clients of VS Code speak revision 2025-11-25 and start with `initialize`, which the SDK refuses. Use the bridge of [zig-bridge-sdk](https://github.com/ChristianPresley/zig-bridge-sdk). Its executable `mcp-bridge-vscode` is a stdio server for VS Code that starts your server as a child process. Or embed the bridge: depend on the package `bridge_sdk` and call `vscode.serveStdio` in place of `mcp.transport.stdio.serve`. See its wiki page [VS Code](https://github.com/ChristianPresley/zig-bridge-sdk/wiki/VS-Code).
 
 ## Does the SDK have dependencies?
 

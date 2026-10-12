@@ -1,6 +1,6 @@
 # Getting Started
 
-<!-- ste: procedural | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.1 -->
+<!-- ste: procedural | reviewed: 2026-10-12 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.1 -->
 
 This page tells you how to add zig-sdk to a Zig project and how to run the first MCP server. You need Zig 0.16.0<sup>[1](#ref-1)</sup>. The SDK has no other dependency.
 
@@ -87,6 +87,7 @@ std.debug.print("{s}\n", .{result.content[0].text.text});
 - [Transports](Transports) for HTTPS, gRPC, the Unix socket transport and the WebSocket transport.
 - [Examples](Examples) for the example programs and the `client_cli` command line client.
 - [API Reference](API-Reference) for the reference of each module.
+- [VS Code](https://github.com/ChristianPresley/zig-bridge-sdk/wiki/VS-Code) on the wiki of zig-bridge-sdk, when VS Code must use your server. VS Code speaks revision 2025-11-25 and needs the bridge.
 
 ## References
 

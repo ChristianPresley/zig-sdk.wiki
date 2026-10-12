@@ -1,6 +1,6 @@
 # Interoperability
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 This page lists the foreign programs that the tests of the SDK use as peers, and where each test runs. Every foreign program is the official conformance suite, a tool that the GitHub runners already have, or `@grpc/grpc-js` with `@grpc/proto-loader`. The CI job installs these two packages from npm at pinned versions. The repository has no third-party code, except the licensed test fixtures in `test/fixtures/`.
 
@@ -47,3 +47,4 @@ This page lists the foreign programs that the tests of the SDK use as peers, and
 - The Unix socket transport has no foreign peer in the tests. The tests use the SDK client and the SDK server.
 - The `curl` on macOS runners has no TLS 1.3, so the HTTPS test with `curl` does not run there.
 - The official conformance suite has no stdio server mode. The stdio tests of the SDK start the `stdio_server` example as a child process and use the SDK client.
+- VS Code and other hosts of revision 2025-11-25 cannot use a zig-sdk server directly. They start with `initialize`, and the server answers with `-32601`. The bridge of [zig-bridge-sdk](https://github.com/ChristianPresley/zig-bridge-sdk) serves these hosts. See [VS Code](https://github.com/ChristianPresley/zig-bridge-sdk/wiki/VS-Code) on its wiki.

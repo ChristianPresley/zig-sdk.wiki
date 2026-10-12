@@ -1,6 +1,6 @@
 # zig-sdk
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.5.0 -->
 
 zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#ref-1)</sup>. It gives you a server library, a client library and five transports: stdio, Streamable HTTP, gRPC, Unix socket and WebSocket. It has no dependency other than the Zig toolchain<sup>[2](#ref-2)</sup>. The SDK obeys one specification revision, 2026-07-28, and no older revision<sup>[3](#ref-3)</sup>.
 
@@ -56,6 +56,7 @@ zig-sdk is the unofficial Zig SDK for the Model Context Protocol (MCP)<sup>[1](#
 - [Conformance](Conformance) shows the results of the official conformance suite.
 - [Threat Model](Threat-Model) maps the security requirements to modules and tests. [Limits and Security](Limits-and-Security) lists the limits and their default values.
 - [Roadmap](Roadmap) lists the milestones. [Release Notes](Release-Notes) lists the changes of each release.
+- The project [zig-bridge-sdk](https://github.com/ChristianPresley/zig-bridge-sdk) is the bridge for hosts of revision 2025-11-25, for example VS Code. Its wiki page [VS Code](https://github.com/ChristianPresley/zig-bridge-sdk/wiki/VS-Code) tells you how to use it.
 
 ## How the wiki is written
 
