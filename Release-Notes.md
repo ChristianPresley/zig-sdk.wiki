@@ -8,11 +8,11 @@ This page tells you what each release of zig-sdk contains. The source is the fil
 
 ## 0.5.1 (2026-10-09)
 
-A patch release with two fixes for the stop of the servers. A cancel of `serve` now stops the server the same way as `shutdown`, and the stop of the accept loops no longer leaves traces in Debug builds on Windows or a panic on macOS. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The file `CHANGELOG.md` has the full list, and the tag is [`v0.5.1`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.1).
+A patch release with two fixes for the stop of the servers. A cancel of `serve` now stops the server the same way as `shutdown`. The stop of the accept loops no longer leaves traces in Debug builds on Windows or a panic on macOS. It supports MCP specification revision 2026-07-28 only, on Zig 0.16.0. The file `CHANGELOG.md` has the full list, and the tag is [`v0.5.1`](https://github.com/ChristianPresley/zig-sdk/releases/tag/v0.5.1).
 
 ### Servers
 
-- A cancel of `serve` of the HTTP, gRPC and Unix socket servers sets the stop flag of `shutdown`. A new call of `serve` on the same server then accepts no connections. After the cancel, the connections of the HTTP server obey the stop flag, so a waiting connection ends within 60 seconds.
+- A cancel of `serve` of the HTTP, gRPC and Unix socket servers sets the stop flag of `shutdown`. A new call of `serve` on the same server then accepts no connections. After the cancel, the connections of the HTTP server obey the stop flag, so a connection that waits ends within 60 seconds.
 - The accept loops of the HTTP, gRPC and Unix socket servers stop with `util.wake.cancelAcceptLoop` or `util.wake.cancelUnixAcceptLoop`. On Windows, the cancel usually comes before the wake connection, so a Debug build no longer writes a stack trace of `error.Unexpected`.
 - On a POSIX system, `util.wake.wakeIp` connects with a socket that does not block. A late cancel signal of std no longer makes the second connect fail with `EISCONN` on macOS.
 
