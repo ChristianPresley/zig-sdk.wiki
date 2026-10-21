@@ -1,6 +1,6 @@
 # Transport gRPC
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-20 | applies: mcp=2026-07-28 zig=0.16.0 sdk=0.4.0 -->
 
 The gRPC binding is a custom transport under the custom transport rules of the specification<sup>[1](#ref-1)</sup>. It keeps the JSON-RPC message format, the request patterns and the per-request metadata. The server can also serve the typed service of the Google Cloud proto files on the same port, see [The typed binding](#the-typed-binding). This page is the normative description of the binding. The SDK provides protobuf, HPACK, HTTP/2 and gRPC itself, with no dependency.
 
@@ -89,7 +89,8 @@ Before version 0.4.0, a reset that came before the request message made the send
 - `http2.Connection.Stream.cancel` resets a stream with `CANCEL`. It wakes each task that waits on the stream, for example in `read`, `waitHeaders`, `waitEnd`, `sendData` or `waitCancelled`. The task then sees the reset.
 - A stream that gets a `cancel` before its headers go out gets no id, and `sendHeaders` gives `error.StreamReset`. Thus the peer never sees the stream.
 - `Stream.stopWaits` stops the waits on a stream without a reset. Each wait on the stream then gives `error.Canceled` when it must block. Use it, not `Future.cancel`, to stop a task that waits on a stream. In Zig 0.16.0, the condition of std can lose a cancel that comes together with a wake-up.
-- After a call, the server stops the task that watches the stream for a reset with `stopWaits`. Before version 0.4.0, a lost cancel kept the handler and its stream until the client reset the stream or closed the connection.
+- The server runs one task for each call. The connection calls the hook `Stream.setOnReset` when the stream gets a reset or the connection ends, and the hook cancels the request. Before, a second task waited on the stream for this. Before version 0.4.0, a lost cancel kept that task and its stream until the client reset the stream or closed the connection.
+- Each stream has its own condition. A frame on a stream wakes only the tasks that wait on that stream. A window update of the connection and the end of the connection wake the tasks of each stream.
 - A call can stop for its deadline or for a cancel. Then the tunnel and typed channels reset the stream of the call before they wait for its task. `mcp_grpc.client.CallStream` holds the stream of a call that runs in its own task, and `CallStream.stop` resets it.
 - A peer can open a stream with a header list over the limit or with headers that are not valid. The connection frees such a stream after the reset. Such a stream does not count against the limit of concurrent streams. Before version 0.4.0, the connection refused each new stream after that number of such requests.
 
@@ -112,6 +113,8 @@ Before version 0.4.0, a reset that came before the request message made the send
 | Header block across `CONTINUATION` frames | 32 KiB | Connection error `PROTOCOL_ERROR` |
 | Message | 4 MiB | `RESOURCE_EXHAUSTED` |
 | Peer streams with a reset that a server connection remembers | `http2.Connection.remembered_resets` (64) | A header block on an older stream is a connection error `PROTOCOL_ERROR`. |
+
+`limits.max_in_flight_requests` also limits the tasks of a connection. The server runs one task for each call, and a client that obeys the setting queues its other calls. With `std.Io.Threaded`, each task that waits has its own thread, with 16 MiB of committed stack on Windows. Thus a lower limit also limits the memory of a connection. In a load test with 128 calls in flight, a limit of 16 kept the server at 21 threads and 323 MiB at full throughput.
 
 ## Steps: serve gRPC
 
@@ -202,6 +205,10 @@ client.connect(channel.transport());
 - HTTP/2 connection tests cover a response before the end of the request, `stopWaits` and a cancel from another task. Other cases are a cancel before the stream has an id and refused streams. They also cover the HPACK table after a size error and header blocks after a reset.
 - Each typed message makes a round trip with each field, with unknown fields and with each prefix of its bytes. The MCP client runs all eight typed RPCs against the SDK server, with multi round-trip calls, errors, deadlines and the tunnel fallback.
 - The CI job `grpc-interop` calls the tunnel from a Node `http2` peer and from `curl` over HTTP/2. It also calls all eight typed RPCs from `@grpc/grpc-js` with the vendored proto files.
+
+### Load tests
+
+One `@grpc/grpc-js` connection with more than about 64 calls in flight reports a 99th percentile near 300 ms. The server does not produce this delay: its own latency for each call stays under 5 ms at 128 calls in flight. The delay comes from the client process or its socket path, and no server setting changes it. To measure the server, run several client processes with 32 calls each, or use the gRPC client of the SDK.
 
 ## References
 
